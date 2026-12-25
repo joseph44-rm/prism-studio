@@ -7,13 +7,12 @@
 <style>
   :root {
     --bg: var(--color-background-primary, #090714);
-    --surface: rgba(19, 15, 36, 0.80);
-    --surface-solid: #130F24;
+    --surface: rgba(19, 15, 36, 0.82);
     --glass: rgba(255, 255, 255, 0.05);
     --txt: var(--color-text-primary, #F3EEFF);
     --muted: var(--color-text-secondary, #B3A8D1);
     --dim: var(--color-text-tertiary, #7B7099);
-    --border: rgba(192, 132, 252, 0.22);
+    --border: rgba(192, 132, 252, 0.24);
     --border-soft: rgba(255, 255, 255, 0.08);
     --violet: #A855F7;
     --pink: #F472B6;
@@ -25,8 +24,7 @@
   }
   [data-theme="light"] {
     --bg: var(--color-background-primary, #FAF6FC);
-    --surface: rgba(255, 255, 255, 0.84);
-    --surface-solid: #FFFFFF;
+    --surface: rgba(255, 255, 255, 0.86);
     --glass: rgba(124, 58, 237, 0.05);
     --txt: var(--color-text-primary, #1D1024);
     --muted: var(--color-text-secondary, #635173);
@@ -40,7 +38,6 @@
   html, body {
     margin: 0;
     padding: 0;
-    min-height: 100%;
     background: var(--bg);
     color: var(--txt);
     font-family: var(--font);
@@ -48,376 +45,271 @@
     overflow-x: hidden;
   }
 
-  /* Animated Cosmic Stage */
   .stage-shell {
     min-height: 100vh;
-    padding: 16px;
+    padding: 12px 14px;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 14px;
+    justify-content: center;
+    gap: 10px;
     position: relative;
     background:
-      radial-gradient(ellipse 80% 55% at 50% 100%, rgba(168, 85, 247, 0.24), transparent 70%),
-      radial-gradient(ellipse 60% 45% at 20% 15%, rgba(244, 114, 182, 0.14), transparent 65%),
-      radial-gradient(ellipse 50% 40% at 85% 20%, rgba(251, 191, 36, 0.10), transparent 65%),
+      radial-gradient(ellipse 80% 55% at 50% 100%, rgba(168, 85, 247, 0.22), transparent 70%),
+      radial-gradient(ellipse 60% 45% at 20% 15%, rgba(244, 114, 182, 0.13), transparent 65%),
       var(--bg);
   }
 
-  /* Twinkling CSS Pixel Stars */
-  .stars {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    overflow: hidden;
-    z-index: 0;
+  /* Compact Inline Chat Card Mode */
+  body[data-mode="inline"] .stage-shell {
+    min-height: auto;
+    padding: 6px;
+    background: transparent;
   }
+  body[data-mode="inline"] .topbar,
+  body[data-mode="inline"] .theme-strip,
+  body[data-mode="inline"] .stars {
+    display: none;
+  }
+  body[data-mode="inline"] .pet-arena {
+    height: 186px;
+    min-height: 186px;
+    border-radius: 18px;
+  }
+  body[data-mode="inline"] .pixel-svg {
+    width: 96px;
+    height: 86px;
+  }
+
+  .stars { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
   .star {
-    position: absolute;
-    width: 4px;
-    height: 4px;
-    background: var(--gold);
-    box-shadow: 0 0 8px var(--gold);
-    animation: starPulse 3.6s ease-in-out infinite;
+    position: absolute; width: 4px; height: 4px; background: var(--gold);
+    box-shadow: 0 0 8px var(--gold); animation: starPulse 3.6s ease-in-out infinite;
   }
   .star.p { background: var(--pink); box-shadow: 0 0 8px var(--pink); animation-duration: 4.4s; }
   .star.v { background: #C084FC; box-shadow: 0 0 8px #C084FC; animation-duration: 5.1s; }
-  @keyframes starPulse {
-    0%, 100% { opacity: 0.2; transform: scale(0.75); }
-    50% { opacity: 0.95; transform: scale(1.25); }
-  }
+  @keyframes starPulse { 0%, 100% { opacity: 0.2; transform: scale(0.75); } 50% { opacity: 0.95; transform: scale(1.2); } }
 
   .content {
-    position: relative;
-    z-index: 1;
-    max-width: 780px;
-    width: 100%;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    flex: 1;
+    position: relative; z-index: 1;
+    max-width: 780px; width: 100%; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 10px;
   }
 
-  /* Top Header */
   .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 9px 14px;
-    background: var(--surface);
-    backdrop-filter: blur(16px);
-    border: 1px solid var(--border);
-    border-radius: 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px; padding: 8px 13px;
+    background: var(--surface); backdrop-filter: blur(16px);
+    border: 1px solid var(--border); border-radius: 14px;
   }
-  .title-grp {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-  }
-  .badge-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--teal);
-    box-shadow: 0 0 10px var(--teal);
-  }
-  .title-grp h1 { margin: 0; font-size: 13.5px; font-weight: 800; letter-spacing: 0.3px; }
-  .title-grp span { font-size: 11px; color: var(--muted); }
+  .title-grp { display: flex; align-items: center; gap: 8px; }
+  .badge-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 10px var(--teal); }
+  .title-grp h1 { margin: 0; font-size: 13px; font-weight: 800; }
+  .title-grp span { font-size: 10.5px; color: var(--muted); }
 
-  .top-btns { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .top-btns { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .pill-btn {
-    appearance: none;
-    border: 1px solid var(--border);
-    background: var(--glass);
-    color: var(--muted);
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: all 0.16s ease;
+    appearance: none; border: 1px solid var(--border); background: var(--glass);
+    color: var(--muted); font-family: inherit; font-size: 10.8px; font-weight: 600;
+    padding: 4px 9px; border-radius: 999px; cursor: pointer; transition: all 0.15s ease;
   }
   .pill-btn:hover { color: var(--txt); border-color: var(--pink); }
   .pill-btn.active {
     background: linear-gradient(135deg, rgba(168,85,247,0.28), rgba(244,114,182,0.24));
-    color: var(--txt);
-    border-color: rgba(244,114,182,0.55);
+    color: var(--txt); border-color: rgba(244,114,182,0.55);
   }
 
-  /* Interactive Pet Stage + Hover Telemetry HUD */
+  /* Interactive Physics Arena (strictly bounded!) */
   .pet-arena {
     position: relative;
     background: var(--surface);
     backdrop-filter: blur(18px);
     border: 1px solid var(--border);
-    border-radius: 22px;
-    padding: 18px 18px 0;
-    min-height: 264px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
+    border-radius: 20px;
+    height: 292px;
+    min-height: 260px;
     overflow: hidden;
-    box-shadow: 0 16px 40px rgba(8, 5, 22, 0.36);
+    user-select: none;
+    touch-action: none;
+    box-shadow: 0 14px 36px rgba(8, 5, 22, 0.34);
   }
   .pet-arena::before {
-    content: "";
-    position: absolute;
-    inset: 0;
+    content: ""; position: absolute; inset: 0; pointer-events: none;
     background:
-      radial-gradient(circle at 50% 88%, rgba(168,85,247,0.22), transparent 56%),
-      radial-gradient(circle at 75% 20%, rgba(244,114,182,0.12), transparent 45%);
-    pointer-events: none;
+      radial-gradient(circle at 50% 92%, rgba(168,85,247,0.24), transparent 58%),
+      radial-gradient(circle at 80% 18%, rgba(244,114,182,0.12), transparent 45%);
   }
 
-  /* Active Conversation Pill Bar inside Arena Top */
+  /* Top Conversation Bar inside Arena */
   .conv-bar {
-    position: relative;
-    z-index: 3;
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: auto;
+    position: relative; z-index: 5;
+    padding: 10px 12px 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    pointer-events: none;
   }
+  .conv-bar > * { pointer-events: auto; }
   .conv-select-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    background: var(--glass);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 4px 10px;
-    max-width: 100%;
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--glass); border: 1px solid var(--border);
+    border-radius: 999px; padding: 3px 9px; max-width: 100%;
   }
   .live-tag {
-    font-size: 9.5px;
-    font-weight: 800;
-    padding: 2px 6px;
-    border-radius: 999px;
-    background: rgba(45, 212, 191, 0.18);
-    color: var(--teal);
-    letter-spacing: 0.4px;
+    font-size: 9px; font-weight: 800; padding: 1.5px 6px; border-radius: 999px;
+    background: rgba(45, 212, 191, 0.18); color: var(--teal); letter-spacing: 0.4px;
   }
   .live-tag.idle { background: rgba(168, 85, 247, 0.16); color: #C084FC; }
   select.conv-select {
-    appearance: none;
-    background: transparent;
-    border: none;
-    color: var(--txt);
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    outline: none;
-    max-width: 240px;
-    text-overflow: ellipsis;
+    appearance: none; background: transparent; border: none; color: var(--txt);
+    font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer; outline: none; max-width: 210px;
   }
-  select.conv-select option {
-    background: #141026;
-    color: #F3EEFF;
-  }
-  .hover-hint {
-    font-size: 11px;
-    color: var(--muted);
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
+  select.conv-select option { background: #141026; color: #F3EEFF; }
+  .hover-hint { font-size: 10.5px; color: var(--muted); }
 
-  /* Floating Telemetry HUD (appears on Hover OR Pin!) */
+  /* Hover-Activated Telemetry HUD — AUTO HIDES DURING INTERACTION! */
   .hud-card {
-    position: relative;
-    z-index: 4;
-    width: 100%;
-    max-width: 560px;
-    margin: 12px 0 8px;
-    padding: 12px 14px;
-    background: rgba(12, 9, 26, 0.86);
-    border: 1px solid rgba(244, 114, 182, 0.36);
-    border-radius: 16px;
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), 0 0 24px rgba(168, 85, 247, 0.16);
+    position: absolute;
+    left: 50%;
+    top: 42px;
+    width: calc(100% - 28px);
+    max-width: 530px;
+    z-index: 6;
+    padding: 10px 12px;
+    background: rgba(11, 8, 24, 0.90);
+    border: 1px solid rgba(244, 114, 182, 0.38);
+    border-radius: 15px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.48), 0 0 22px rgba(168,85,247,0.18);
     opacity: 0;
-    transform: translateY(10px) scale(0.97);
+    transform: translate(-50%, 8px) scale(0.97);
     pointer-events: none;
-    transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 0.2s ease, transform 0.2s ease;
   }
   [data-theme="light"] .hud-card {
-    background: rgba(255, 255, 255, 0.92);
-    box-shadow: 0 14px 32px rgba(124, 58, 237, 0.14);
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 12px 28px rgba(124, 58, 237, 0.15);
   }
-  .pet-arena:hover .hud-card,
-  .pet-arena.pinned .hud-card {
+  body[data-mode="inline"] .hud-card {
+    top: 36px;
+    padding: 8px 10px;
+  }
+
+  /* Show HUD when hovering mascot (or pinned), UNLESS interacting! */
+  .pet-arena.show-hud:not(.interacting) .hud-card,
+  .pet-arena.pinned:not(.interacting) .hud-card {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate(-50%, 0) scale(1);
     pointer-events: auto;
   }
 
-  .hud-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-  }
-  @media (max-width: 520px) {
-    .hud-grid { grid-template-columns: 1fr; }
-  }
+  .hud-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (max-width: 500px) { .hud-grid { grid-template-columns: 1fr; } }
   .hud-item {
-    background: var(--glass);
-    border: 1px solid var(--border-soft);
-    border-radius: 12px;
-    padding: 8px 10px;
-    display: flex;
-    align-items: center;
-    gap: 9px;
+    background: var(--glass); border: 1px solid var(--border-soft);
+    border-radius: 11px; padding: 6px 8px; display: flex; align-items: center; gap: 8px;
   }
-  .mini-ring { width: 36px; height: 36px; transform: rotate(-90deg); flex-shrink: 0; }
+  .mini-ring { width: 32px; height: 32px; transform: rotate(-90deg); flex-shrink: 0; }
   .mini-ring circle { fill: none; stroke-width: 4; }
   .mini-bg { stroke: var(--track); }
-  .mini-fg { stroke-linecap: round; transition: stroke-dashoffset 0.5s ease; }
+  .mini-fg { stroke-linecap: round; transition: stroke-dashoffset 0.45s ease; }
   .hud-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-  .hud-label { font-size: 10.5px; color: var(--muted); font-weight: 600; }
-  .hud-val { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 5px; }
-  .hud-sub { font-size: 9.8px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hud-label { font-size: 10px; color: var(--muted); font-weight: 600; }
+  .hud-val { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 4px; }
+  .hud-sub { font-size: 9.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .hud-foot {
-    margin-top: 8px;
-    padding-top: 7px;
-    border-top: 1px solid var(--border-soft);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 6px;
-    font-size: 10px;
-    color: var(--muted);
+    margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--border-soft);
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+    font-size: 9.8px; color: var(--muted);
   }
-  .inline-edit {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
+  .inline-edit { display: inline-flex; align-items: center; gap: 4px; }
+  .inline-edit input, .inline-edit select {
+    background: rgba(255,255,255,0.07); border: 1px solid var(--border);
+    color: var(--txt); border-radius: 6px; padding: 1.5px 4px; font-size: 10px; font-family: inherit;
   }
-  .inline-edit input {
-    width: 42px;
-    background: rgba(255,255,255,0.07);
-    border: 1px solid var(--border);
-    color: var(--txt);
-    border-radius: 6px;
-    padding: 2px 4px;
-    font-size: 10.5px;
-    font-family: inherit;
-    text-align: center;
-  }
+  .inline-edit input { width: 38px; text-align: center; }
 
-  /* Pixel Mascot Container */
-  .mascot-zone {
-    position: relative;
-    z-index: 2;
+  /* Physics-driven Draggable Mascot */
+  .mascot-actor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 4;
     display: flex;
     flex-direction: column;
     align-items: center;
-    cursor: pointer;
-    user-select: none;
-    padding-top: 4px;
+    cursor: grab;
+    will-change: transform;
   }
+  .mascot-actor.dragging { cursor: grabbing; z-index: 8; }
+
   .speech-bubble {
-    position: relative;
-    margin-bottom: 6px;
-    padding: 4px 12px;
+    margin-bottom: 4px;
+    padding: 3px 10px;
     border-radius: 999px;
-    background: rgba(168, 85, 247, 0.22);
-    border: 1px solid rgba(244, 114, 182, 0.45);
+    background: rgba(168, 85, 247, 0.24);
+    border: 1px solid rgba(244, 114, 182, 0.48);
     color: var(--txt);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
-    letter-spacing: 0.3px;
-    animation: bubbleFloat 3.2s ease-in-out infinite;
-  }
-  @keyframes bubbleFloat {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-4px); }
+    white-space: nowrap;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
   }
 
   .pixel-svg {
-    width: 148px;
-    height: 132px;
-    filter: drop-shadow(0 8px 18px rgba(168, 85, 247, 0.35));
-    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    width: 120px;
+    height: 106px;
+    filter: drop-shadow(0 6px 14px rgba(168, 85, 247, 0.36));
+    transform-origin: center bottom;
+    transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  .mascot-zone:hover .pixel-svg { transform: translateY(-4px) scale(1.04); }
-  .mascot-zone.bounced .pixel-svg { transform: translateY(-12px) scale(1.08); }
-
-  /* Subtle idle animations inside pixel SVG */
-  .pet-bob { animation: petBob 2.6s ease-in-out infinite; transform-origin: center bottom; }
+  .pet-bob { animation: petBob 2.4s ease-in-out infinite; transform-origin: center bottom; }
+  .mascot-actor.dragging .pet-bob,
+  .mascot-actor.falling .pet-bob { animation: none; }
   .eye-blink { animation: blink 4.8s infinite; transform-box: fill-box; transform-origin: center; }
-  .tail-wag { animation: wag 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: left bottom; }
+  .kick-l { animation: kickL 0.22s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: top center; }
+  .kick-r { animation: kickR 0.22s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: top center; }
   @keyframes petBob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-2px); } }
   @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.12); } }
-  @keyframes wag { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
+  @keyframes kickL { from { transform: translateY(0px); } to { transform: translateY(-1px); } }
+  @keyframes kickR { from { transform: translateY(-1px); } to { transform: translateY(0px); } }
 
-  /* Glowing Horizon Ledge at bottom of pet stage */
+  /* Simulated Bottom Input / Horizon Ledge inside Arena */
   .ledge {
-    width: calc(100% + 36px);
-    height: 14px;
-    background: linear-gradient(90deg, rgba(168,85,247,0.3), rgba(244,114,182,0.55), rgba(251,191,36,0.45), rgba(45,212,191,0.35));
-    border-top: 2px solid rgba(255, 255, 255, 0.32);
-    opacity: 0.72;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 22px;
+    z-index: 2;
+    background: linear-gradient(180deg, rgba(168,85,247,0.16) 0%, rgba(19,15,36,0.92) 100%);
+    border-top: 2px solid rgba(244, 114, 182, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    color: var(--dim);
+    letter-spacing: 0.4px;
+    pointer-events: none;
   }
 
-  /* 5 Animated Themes Showcase Strip */
+  /* 5 Animated Themes Strip */
   .theme-strip {
-    background: var(--surface);
-    backdrop-filter: blur(14px);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 11px 13px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    background: var(--surface); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 15px; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 7px;
   }
-  .strip-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 6px;
-    font-size: 11.5px;
-    font-weight: 700;
-  }
-  .strip-head span { font-size: 10.5px; color: var(--muted); font-weight: 400; }
-  .swatches {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
-    gap: 7px;
-  }
+  .strip-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 11px; font-weight: 700; }
+  .strip-head span { font-size: 10px; color: var(--muted); font-weight: 400; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 6px; }
   .sw {
-    background: var(--glass);
-    border: 1px solid var(--border-soft);
-    border-radius: 11px;
-    padding: 7px 9px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    transition: border-color 0.16s ease, transform 0.16s ease;
+    background: var(--glass); border: 1px solid var(--border-soft); border-radius: 10px;
+    padding: 6px 8px; display: flex; align-items: center; gap: 7px;
   }
-  .sw:hover { border-color: var(--pink); transform: translateY(-1px); }
-  .orb {
-    width: 22px;
-    height: 22px;
-    border-radius: 7px;
-    flex-shrink: 0;
-    border: 1px solid rgba(255,255,255,0.25);
-  }
-  .sw-t { font-size: 11px; font-weight: 700; line-height: 1.2; }
-  .sw-s { font-size: 9.5px; color: var(--dim); }
+  .orb { width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.25); }
+  .sw-t { font-size: 10.5px; font-weight: 700; line-height: 1.2; }
+  .sw-s { font-size: 9.2px; color: var(--dim); }
 </style>
 </head>
-<body>
+<body data-mode="pane">
 <div class="stars">
   <div class="star" style="top:12%;left:14%"></div>
   <div class="star p" style="top:22%;left:82%"></div>
@@ -429,24 +321,21 @@
 
 <div class="stage-shell">
   <div class="content">
-    <!-- Top Header -->
     <div class="topbar">
       <div class="title-grp">
         <span class="badge-dot"></span>
         <h1>Gemini 星宠</h1>
-        <span>暗中观察中 · 悬停显示实时用量</span>
+        <span>可拖拽跌落 · 悬停看用量 · 互动时自动隐藏</span>
       </div>
       <div class="top-btns">
         <button class="pill-btn active" data-pose="peek">暗中观察</button>
         <button class="pill-btn" data-pose="cheer">&gt;w&lt; 元气</button>
         <button class="pill-btn" data-pose="nap">打盹</button>
-        <button class="pill-btn" id="btnPin">📌 常驻显示</button>
+        <button class="pill-btn" id="btnPin">📌 常驻用量</button>
       </div>
     </div>
 
-    <!-- Interactive Mascot + Hover HUD Arena -->
     <div class="pet-arena" id="arena">
-      <!-- Live Conversation Context Switcher -->
       <div class="conv-bar">
         <div class="conv-select-wrap" title="实时切换查看每个对话的上下文占用">
           <span class="live-tag" id="runTag">LIVE</span>
@@ -454,10 +343,10 @@
             <option value="auto">自动跟随活跃对话</option>
           </select>
         </div>
-        <span class="hover-hint" id="hoverHint">✨ 鼠标移到星宠身上查看用量</span>
+        <span class="hover-hint" id="hoverHint">✦ 拎起来丢一丢 · 停手悬停看额度</span>
       </div>
 
-      <!-- Hover Telemetry HUD -->
+      <!-- Hover Telemetry HUD (auto-hides on drag/fall/poke!) -->
       <div class="hud-card" id="hudCard">
         <div class="hud-grid">
           <div class="hud-item">
@@ -467,11 +356,10 @@
             </svg>
             <div class="hud-meta">
               <span class="hud-label">5 小时额度</span>
-              <span class="hud-val"><span id="v5h">86%</span><span class="hud-sub" id="s5h">剩</span></span>
+              <span class="hud-val"><span id="v5h">86%</span><span class="hud-sub">剩</span></span>
               <span class="hud-sub" id="t5h">重置 03:48</span>
             </div>
           </div>
-
           <div class="hud-item">
             <svg class="mini-ring" viewBox="0 0 40 40">
               <circle class="mini-bg" cx="20" cy="20" r="15"/>
@@ -483,7 +371,6 @@
               <span class="hud-sub" id="twk">距重置 4天</span>
             </div>
           </div>
-
           <div class="hud-item">
             <svg class="mini-ring" viewBox="0 0 40 40">
               <circle class="mini-bg" cx="20" cy="20" r="15"/>
@@ -496,14 +383,13 @@
             </div>
           </div>
         </div>
-
         <div class="hud-foot">
-          <span id="modeFoot">已按对话实时切换 · 3s 自动刷新</span>
+          <span id="modeFoot">按对话实时估算 · 3s 自动刷新</span>
           <div class="inline-edit">
             <span>校准已用%:</span>
-            <input type="number" id="in5h" min="0" max="100" value="14" title="5h已用%"/>
-            <input type="number" id="inWk" min="0" max="100" value="22" title="周已用%"/>
-            <select id="inLim" style="background:rgba(255,255,255,0.07);border:1px solid var(--border);color:var(--txt);border-radius:6px;padding:2px 4px;font-size:10px;">
+            <input type="number" id="in5h" min="0" max="100" value="14"/>
+            <input type="number" id="inWk" min="0" max="100" value="22"/>
+            <select id="inLim">
               <option value="200000">200K</option>
               <option value="1000000" selected>1M</option>
             </select>
@@ -512,45 +398,26 @@
         </div>
       </div>
 
-      <!-- Interactive Pixel Cat-Ear Mascot -->
-      <div class="mascot-zone" id="mascotZone" title="点击换表情 / 悬停看额度">
+      <!-- Physics Draggable Pixel Mascot -->
+      <div class="mascot-actor" id="actor">
         <div class="speech-bubble" id="bubble">暗中观察 ✦</div>
-
-        <!-- Crisp Pixel-Art SVG (32x28 grid) -->
-        <svg class="pixel-svg" id="petSvg" viewBox="0 0 36 32" shape-rendering="crispEdges">
-          <!-- Pose container populated cleanly by script for 3 poses -->
-        </svg>
+        <svg class="pixel-svg" id="petSvg" viewBox="0 0 36 28" shape-rendering="crispEdges"></svg>
       </div>
-      <div class="ledge"></div>
+
+      <div class="ledge">✦ 星光着陆栏（可把星宠拎起来丢落在这里）</div>
     </div>
 
-    <!-- 5 Animated Themes Strip -->
     <div class="theme-strip">
       <div class="strip-head">
         <div>5 套动态星光 / 极光主题已就绪</div>
-        <span>前往左下角 <strong>Settings → Appearance → Preset</strong> 一键切换</span>
+        <span>左下角 <strong>Settings → Appearance → Preset</strong> 一键切换</span>
       </div>
       <div class="swatches">
-        <div class="sw">
-          <div class="orb" style="background:linear-gradient(135deg,#090714,#A855F7 55%,#F472B6 82%,#FBBF24)"></div>
-          <div><div class="sw-t">Gemini Starlight</div><div class="sw-s">紫发异色瞳星光 · 暗</div></div>
-        </div>
-        <div class="sw">
-          <div class="orb" style="background:linear-gradient(135deg,#060B14,#2DD4BF 55%,#6366F1)"></div>
-          <div><div class="sw-t">Prism Aurora</div><div class="sw-s">极光呼吸流影 · 暗</div></div>
-        </div>
-        <div class="sw">
-          <div class="orb" style="background:linear-gradient(135deg,#11090C,#F43F5E 55%,#FBBF24)"></div>
-          <div><div class="sw-t">Solaris Ember</div><div class="sw-s">熔金日冕余晖 · 暗</div></div>
-        </div>
-        <div class="sw">
-          <div class="orb" style="background:linear-gradient(135deg,#FDF7FA,#DB2777 55%,#7C3AED)"></div>
-          <div><div class="sw-t">Sakura Prism</div><div class="sw-s">樱岚星彩流光 · 浅</div></div>
-        </div>
-        <div class="sw">
-          <div class="orb" style="background:linear-gradient(135deg,#F0F7FF,#0284C7 55%,#2DD4BF)"></div>
-          <div><div class="sw-t">Glacier Neon</div><div class="sw-s">冰川极地霓虹 · 浅</div></div>
-        </div>
+        <div class="sw"><div class="orb" style="background:linear-gradient(135deg,#090714,#A855F7 55%,#F472B6 82%,#FBBF24)"></div><div><div class="sw-t">Gemini Starlight</div><div class="sw-s">紫发异色瞳星光 · 暗</div></div></div>
+        <div class="sw"><div class="orb" style="background:linear-gradient(135deg,#060B14,#2DD4BF 55%,#6366F1)"></div><div><div class="sw-t">Prism Aurora</div><div class="sw-s">极光呼吸流影 · 暗</div></div></div>
+        <div class="sw"><div class="orb" style="background:linear-gradient(135deg,#11090C,#F43F5E 55%,#FBBF24)"></div><div><div class="sw-t">Solaris Ember</div><div class="sw-s">熔金日冕余晖 · 暗</div></div></div>
+        <div class="sw"><div class="orb" style="background:linear-gradient(135deg,#FDF7FA,#DB2777 55%,#7C3AED)"></div><div><div class="sw-t">Sakura Prism</div><div class="sw-s">樱岚星彩流光 · 浅</div></div></div>
+        <div class="sw"><div class="orb" style="background:linear-gradient(135deg,#F0F7FF,#0284C7 55%,#2DD4BF)"></div><div><div class="sw-t">Glacier Neon</div><div class="sw-s">冰川极地霓虹 · 浅</div></div></div>
       </div>
     </div>
   </div>
@@ -558,7 +425,7 @@
 
 <script>
 (function() {
-  const CIRC = 2 * Math.PI * 15; // 94.25
+  const CIRC = 2 * Math.PI * 15;
   let rpcId = 1;
   const pending = new Map();
   let hostReady = false;
@@ -572,26 +439,18 @@
     weeklyResetAtIso: new Date(Date.now() + 4.5 * 86400 * 1000).toISOString(),
     contextLimitTokens: 1000000,
     contextEstimatedTokens: 120000,
-    activeConversationId: "",
     activeConversationTitle: "当前对话",
     activeConversationRunState: "RUN_STATE_RUNNING",
     conversations: []
   };
 
-  // Crisp 36x28 pixel-art templates for our lavender cat-ear heterochromia Gemini mascot!
-  // Palette:
-  // . = transparent, O = outline(#2D1B4E), H = hair(#9B7BFF), L = hairLight(#C4B5FD), D = hairDark(#6D4AFF)
-  // E = earPink(#F9A8D4), S = skin(#FFF1E8), B = blush(#FDA4AF), G = goldStar(#FBBF24), W = white(#FFFFFF)
-  // M = magentaEye(#F43F8C), A = amberEye(#F59E0B), N = navyOutfit(#1E1B4B), V = violetTrim(#8B5CF6), K = cuteMouth(#B95D7A)
   const PAL = {
     O:"#2D1B4E", H:"#9B7BFF", L:"#C4B5FD", D:"#6D4AFF",
     E:"#F9A8D4", S:"#FFF1E8", B:"#FDA4AF", G:"#FBBF24",
     W:"#FFFFFF", M:"#F43F8C", A:"#F59E0B", N:"#1E1B4B", V:"#8B5CF6", K:"#B95D7A"
   };
 
-  // Pose 1: "暗中观察" (adorable peeking lavender cat-ear girl with soft bangs, twin buns & sparkling heterochromia eyes!)
   const POSE_PEEK = [
-    "....................................",
     ".......OO................OO.........",
     "......OLLO..............OLLO........",
     ".....OLHHEO.....OH.....OEHHLO.......",
@@ -611,11 +470,9 @@
     "....OOOHHNNVVGGGGGGVVNNHHOOOOO......",
     ".....OSSSOONNNNNNNNNNOOSSSO.........",
     ".....OWWWOONVVVVVVVVNOOWWWO.........",
-    "......OOO..OOOOOOOOOO..OOO..........",
-    "...................................."
+    "......OOO..OOOOOOOOOO..OOO.........."
   ];
 
-  // Pose 2: ">w< 元气" (joyful full-body bounce + twin buns + star outfit + wagging tail!)
   const POSE_CHEER = [
     ".......OO...............OO..........",
     "......OLLO.............OLLO.........",
@@ -643,7 +500,6 @@
     "..........OOOO....OOOO..OOOO........"
   ];
 
-  // Pose 3: "打盹" (cozy sleepy eyes + golden Zzz!)
   const POSE_NAP = [
     "........................GG..........",
     ".......OO...............OO.G........",
@@ -661,14 +517,61 @@
     "...OHHHSSSSSSSSSSSSSSSSSSHHHHHO.....",
     "...ODDDHHNNVVGGGGGGVVNNHHDDDDDO.....",
     "....OOOOHWSSONNNNNNOOSWWHOOOOO......",
-    ".......OSSSOONVVVVNOOSSO............",
-    "...................................."
+    ".......OSSSOONVVVVNOOSSO............"
+  ];
+
+  // Pose 4: "被拎起来 >_< 晃脚" (while dragging!)
+  const POSE_GRAB = [
+    ".......OO...............OO..........",
+    "......OLLO.............OLLO.........",
+    ".....OLHHEO....OH.....OEHHLO........",
+    ".....OLHHEEO.OOHHOO..OEEHHLO........",
+    "....OLHHHHHHOHHHHHHHOOHHHHHLO.......",
+    "...OOHLLLLHHHHHHHHHHHHGGLLLHHOO.....",
+    "..OLHHLHHHHHHHHHHHHHHHGGGGGGHHLO....",
+    "..OLHHHDHHHHHHLLHHHHHHGGGGDDHHLO....",
+    "..OHHHDHSSSHHHHSSSHHHHHDDDDHHHHO....",
+    "..OHHHSSOOSSSSSSSSSSOOSSSHHHHHHO....",
+    "..OHHHSSSOOSSSSSSSSOOOSSSHHHHHHO....",
+    "..OHHHSSOOSSSSSSSSSSOOSSSHHHHHHO....",
+    "..OHHHSSBBSSSSSOOSSSSBBSSSHHHHHO....",
+    "...OHHHSSSSSSSSSSSSSSSSSSHHHHHO.....",
+    "..OOHDDHHNNVVGGGGGGVVNNHHDDHO.......",
+    ".OWWSSHSSNNNNVVVVVVNNNNSSHHSSWWO....",
+    "..OO..OHHHNNNNVVVVNNNNHHHO..OO......",
+    ".......OOONNNNVVVVNNNNOOO...........",
+    ".........ONNNNVVVVNNNNO.............",
+    ".........OVVVVVVVVVVVVO.............",
+    "..........OSSO....OSSO..............",
+    "..........OOOO....OOOO.............."
+  ];
+
+  // Pose 5: "跌落着陆 @ @ 晕头转向" (after dropping onto ledge!)
+  const POSE_DIZZY = [
+    "......GG...................GG.......",
+    ".......OO...............OO..........",
+    "......OLLO.............OLLO.........",
+    ".....OLHHEO....OH.....OEHHLO........",
+    ".....OLHHEEO.OOHHOO..OEEHHLO........",
+    "....OLHHHHHHOHHHHHHHOOHHHHHLO.......",
+    "...OOHLLLLHHHHHHHHHHHHGGLLLHHOO.....",
+    "..OLHHLHHHHHHHHHHHHHHHGGGGGGHHLO....",
+    "..OLHHHDHHHHHHLLHHHHHHGGGGDDHHLO....",
+    "..OHHHDHSSSHHHHSSSHHHHHDDDDHHHHO....",
+    "..OHHHSSOMOSSSSSSSSOAOSSSHHHHHHO....",
+    "..OHHHSSMOOSSSSSSSSOOASSSHHHHHHO....",
+    "..OHHHSSMMOSSSSSSSSOAASSSHHHHHHO....",
+    "..OHHHSSBBSSSSSKKSSSSBBSSSHHHHHO....",
+    "...ODDDHHNNVVGGGGGGVVNNHHDDDDDO.....",
+    "...OWWWSSNNNNNNNNNNNNNNSSWWWOO......",
+    "....OOOO.OOOOOOOOOOOOOO.OOOO........"
   ];
 
   function drawPixelPet(pose) {
     const svg = document.getElementById("petSvg");
-    const rows = pose === "cheer" ? POSE_CHEER : pose === "nap" ? POSE_NAP : POSE_PEEK;
-    const yOff = 32 - rows.length;
+    const map = { peek: POSE_PEEK, cheer: POSE_CHEER, nap: POSE_NAP, grab: POSE_GRAB, dizzy: POSE_DIZZY };
+    const rows = map[pose] || POSE_PEEK;
+    const yOff = 28 - rows.length;
     let body = `<g class="pet-bob">`;
     for (let y = 0; y < rows.length; y++) {
       const row = rows[y];
@@ -677,8 +580,9 @@
         if (ch === ".") continue;
         const fill = PAL[ch];
         if (!fill) continue;
-        const isEye = (ch === "M" || ch === "A");
-        const cls = isEye ? ' class="eye-blink"' : "";
+        let cls = "";
+        if ((pose === "peek" || pose === "cheer") && (ch === "M" || ch === "A")) cls = ' class="eye-blink"';
+        if (pose === "grab" && y >= 20) cls = (x < 18) ? ' class="kick-l"' : ' class="kick-r"';
         body += `<rect x="${x}" y="${y + yOff}" width="1" height="1" fill="${fill}"${cls}/>`;
       }
     }
@@ -686,27 +590,245 @@
     svg.innerHTML = body;
   }
 
+  const arena = document.getElementById("arena");
+  const actor = document.getElementById("actor");
+  const petSvg = document.getElementById("petSvg");
+  const bubble = document.getElementById("bubble");
+
   const BUBBLES = {
-    peek:  ["暗中观察 ✦", "在看你的额度哦～", "写代码辛苦啦 ✦", "悬停我就给你看面板"],
-    cheer: [">w< 元气满满！", "今天也在认真写代码～", "点我可以换姿势哦 ✦", "异色瞳星光能量 MAX!"],
-    nap:   ["Zzz... 省电待机中", "呼呼... 记得喝水呀", "轻点戳，正在充能 ✦"]
+    peek:  ["暗中观察 ✦", "写代码辛苦啦 ✦", "悬停看用量，拎我丢着玩～"],
+    cheer: [">w< 元气满满！", "异色瞳星光能量 MAX!", "拖我起来飞高高～"],
+    nap:   ["Zzz... 省电待机中", "呼呼... 别突然拎我呀"],
+    grab:  ["呀！被拎起来了 >_<", "放我下去～ 晃晕啦！", "高空飞行中！"],
+    dizzy: ["啪叽！撞到星光栏啦 @ @", "呜… 摔出小星星了 ✦", "稳住稳住 >w<"]
   };
+
+  function setBubble(pose) {
+    const arr = BUBBLES[pose] || BUBBLES.peek;
+    bubble.textContent = arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  // ===== PHYSICS ENGINE (Bounded strictly inside .pet-arena!) =====
+  const phy = { x: 0, y: 0, vx: 0, vy: 0, dragging: false, falling: false, initialized: false };
+  let dragOffsetX = 0, dragOffsetY = 0, startClientX = 0, startClientY = 0, lastClientX = 0, lastT = 0, movedDist = 0;
+  let dizzyTimer = null, interactTimer = null, rafId = null;
+
+  function getBounds() {
+    const aw = arena.clientWidth || 600;
+    const ah = arena.clientHeight || 280;
+    const pw = actor.offsetWidth || 120;
+    const ph = actor.offsetHeight || 125;
+    const ledgeH = 18;
+    return {
+      minX: 8,
+      maxX: Math.max(8, aw - pw - 8),
+      minY: 26,
+      floorY: Math.max(26, ah - ph - ledgeH + 4)
+    };
+  }
+
+  function applyTransform(tiltDeg, sx, sy) {
+    const tilt = tiltDeg || 0;
+    const scaleX = sx || 1;
+    const scaleY = sy || 1;
+    actor.style.transform = `translate3d(${phy.x.toFixed(1)}px, ${phy.y.toFixed(1)}px, 0)`;
+    petSvg.style.transform = `rotate(${tilt.toFixed(1)}deg) scale(${scaleX}, ${scaleY})`;
+  }
+
+  function resetToFloorCenter() {
+    const b = getBounds();
+    phy.x = (b.minX + b.maxX) / 2;
+    phy.y = b.floorY;
+    phy.initialized = true;
+    applyTransform(0, 1, 1);
+  }
+
+  function setInteracting(active, holdMs) {
+    clearTimeout(interactTimer);
+    if (active) {
+      arena.classList.add("interacting");
+      if (holdMs) {
+        interactTimer = setTimeout(() => {
+          if (!phy.dragging && !phy.falling) arena.classList.remove("interacting");
+        }, holdMs);
+      }
+    } else {
+      arena.classList.remove("interacting");
+    }
+  }
+
+  function startPhysicsLoop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    let prev = performance.now();
+    function step(now) {
+      const dt = Math.min(0.035, (now - prev) / 1000);
+      prev = now;
+      if (!phy.falling) return;
+
+      const b = getBounds();
+      phy.vy += 1750 * dt; // Gravity!
+      phy.x  += phy.vx * dt;
+      phy.y  += phy.vy * dt;
+      phy.vx *= 0.96;
+
+      // Soft wall bounce inside arena bounds
+      if (phy.x < b.minX) { phy.x = b.minX; phy.vx = Math.abs(phy.vx) * 0.55; }
+      if (phy.x > b.maxX) { phy.x = b.maxX; phy.vx = -Math.abs(phy.vx) * 0.55; }
+
+      if (phy.y >= b.floorY) {
+        const impact = phy.vy;
+        phy.y = b.floorY;
+        phy.falling = false;
+        phy.vx = 0; phy.vy = 0;
+        actor.classList.remove("falling");
+
+        if (impact > 220) {
+          // Squash & Dizzy landing!
+          drawPixelPet("dizzy");
+          setBubble("dizzy");
+          applyTransform(0, 1.20, 0.78);
+          setTimeout(() => applyTransform(0, 0.95, 1.06), 110);
+          setTimeout(() => applyTransform(0, 1, 1), 220);
+          clearTimeout(dizzyTimer);
+          dizzyTimer = setTimeout(() => {
+            drawPixelPet(currentPose);
+            setBubble(currentPose);
+            setInteracting(false);
+          }, 1150);
+        } else {
+          drawPixelPet(currentPose);
+          applyTransform(0, 1.08, 0.92);
+          setTimeout(() => applyTransform(0, 1, 1), 130);
+          setInteracting(false);
+        }
+        return;
+      }
+
+      const tilt = Math.max(-16, Math.min(16, phy.vx * 0.035));
+      applyTransform(tilt, 0.96, 1.04);
+      rafId = requestAnimationFrame(step);
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  actor.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    clearTimeout(dizzyTimer);
+    if (rafId) cancelAnimationFrame(rafId);
+    phy.falling = false;
+    phy.dragging = true;
+    movedDist = 0;
+    startClientX = e.clientX;
+    startClientY = e.clientY;
+    lastClientX = e.clientX;
+    lastT = performance.now();
+    dragOffsetX = e.clientX - phy.x;
+    dragOffsetY = e.clientY - phy.y;
+    phy.vx = 0; phy.vy = 0;
+
+    actor.setPointerCapture(e.pointerId);
+    actor.classList.add("dragging");
+    setInteracting(true); // Immediately hide HUD!
+    drawPixelPet("grab");
+    setBubble("grab");
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    if (!phy.dragging) return;
+    const b = getBounds();
+    const nx = Math.max(b.minX, Math.min(b.maxX, e.clientX - dragOffsetX));
+    const ny = Math.max(b.minY, Math.min(b.floorY, e.clientY - dragOffsetY));
+    const now = performance.now();
+    const dt = Math.max(0.008, (now - lastT) / 1000);
+    phy.vx = Math.max(-700, Math.min(700, (e.clientX - lastClientX) / dt));
+    lastClientX = e.clientX;
+    lastT = now;
+    movedDist = Math.hypot(e.clientX - startClientX, e.clientY - startClientY);
+
+    phy.x = nx;
+    phy.y = ny;
+    const tilt = Math.max(-18, Math.min(18, -phy.vx * 0.03));
+    applyTransform(tilt, 0.96, 1.05);
+  });
+
+  function endDrag() {
+    if (!phy.dragging) return;
+    phy.dragging = false;
+    actor.classList.remove("dragging");
+
+    if (movedDist < 6) {
+      // Gentle poke / click! Cycle pose + mini hop + hide HUD briefly
+      const order = ["peek", "cheer", "nap"];
+      const next = order[(order.indexOf(currentPose) + 1) % order.length];
+      setPose(next, true);
+      setInteracting(true, 900);
+      return;
+    }
+
+    const b = getBounds();
+    if (phy.y < b.floorY - 4) {
+      // Drop from mid-air with gravity!
+      phy.falling = true;
+      phy.vy = 40;
+      actor.classList.add("falling");
+      startPhysicsLoop();
+    } else {
+      drawPixelPet(currentPose);
+      setBubble(currentPose);
+      applyTransform(0, 1.08, 0.92);
+      setTimeout(() => applyTransform(0, 1, 1), 120);
+      setInteracting(true, 450);
+    }
+  }
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+
+  // Hover strictly on mascot shows HUD (and disappears when interacting or moving off)
+  actor.addEventListener("pointerenter", () => {
+    if (!phy.dragging && !phy.falling) arena.classList.add("show-hud");
+  });
+  arena.addEventListener("pointerleave", () => {
+    arena.classList.remove("show-hud");
+  });
 
   function setPose(pose, withBounce) {
     currentPose = pose;
     drawPixelPet(pose);
+    setBubble(pose);
     document.querySelectorAll("[data-pose]").forEach(b => {
       b.classList.toggle("active", b.getAttribute("data-pose") === pose);
     });
-    const arr = BUBBLES[pose] || BUBBLES.peek;
-    document.getElementById("bubble").textContent = arr[Math.floor(Math.random() * arr.length)];
     if (withBounce) {
-      const mz = document.getElementById("mascotZone");
-      mz.classList.add("bounced");
-      setTimeout(() => mz.classList.remove("bounced"), 260);
+      applyTransform(0, 1.08, 0.92);
+      setTimeout(() => applyTransform(0, 0.96, 1.08), 80);
+      setTimeout(() => applyTransform(0, 1, 1), 180);
     }
   }
 
+  document.querySelectorAll("[data-pose]").forEach(btn => {
+    btn.onclick = () => {
+      setInteracting(true, 700);
+      setPose(btn.getAttribute("data-pose"), true);
+    };
+  });
+
+  const btnPin = document.getElementById("btnPin");
+  btnPin.onclick = () => {
+    const pinned = arena.classList.toggle("pinned");
+    btnPin.classList.toggle("active", pinned);
+    btnPin.textContent = pinned ? "📌 已常驻" : "📌 常驻用量";
+  };
+
+  window.addEventListener("resize", () => {
+    const b = getBounds();
+    if (!phy.initialized) { resetToFloorCenter(); return; }
+    phy.x = Math.max(b.minX, Math.min(b.maxX, phy.x));
+    phy.y = Math.min(b.floorY, phy.y);
+    if (!phy.dragging && !phy.falling) phy.y = b.floorY;
+    applyTransform(0, 1, 1);
+  });
+
+  // ===== MCP APPS JSON-RPC BRIDGE =====
   function postRpc(msg) { if (window.parent && window.parent !== window) window.parent.postMessage(msg, "*"); }
   function sendRequest(method, params) {
     return new Promise((resolve, reject) => {
@@ -717,7 +839,6 @@
     });
   }
   function sendNotification(method, params) { postRpc({ jsonrpc: "2.0", method, params: params || {} }); }
-
   function applyHostContext(ctx) {
     if (!ctx) return;
     if (ctx.theme === "light" || ctx.theme === "dark") {
@@ -777,7 +898,6 @@
     runTag.textContent = isRun ? "LIVE" : "IDLE";
     runTag.className = isRun ? "live-tag" : "live-tag idle";
 
-    // Rebuild conversation selector preserving selection
     const sel = document.getElementById("convSelect");
     const convs = Array.isArray(state.conversations) ? state.conversations : [];
     const curVal = selectedConvId;
@@ -823,32 +943,11 @@
     } catch (e) {}
   }
 
-  // Pose controls & mascot click cycle
-  document.querySelectorAll("[data-pose]").forEach(btn => {
-    btn.onclick = () => setPose(btn.getAttribute("data-pose"), true);
-  });
-  document.getElementById("mascotZone").onclick = () => {
-    const order = ["peek", "cheer", "nap"];
-    const next = order[(order.indexOf(currentPose) + 1) % order.length];
-    setPose(next, true);
-  };
-
-  // Pin HUD toggle
-  const arena = document.getElementById("arena");
-  const btnPin = document.getElementById("btnPin");
-  btnPin.onclick = () => {
-    const pinned = arena.classList.toggle("pinned");
-    btnPin.classList.toggle("active", pinned);
-    btnPin.textContent = pinned ? "📌 已常驻" : "📌 常驻显示";
-  };
-
-  // Live per-conversation switcher
   document.getElementById("convSelect").onchange = async (e) => {
     selectedConvId = e.target.value;
     await callServer("refresh_prism_telemetry", { conversationId: selectedConvId });
   };
 
-  // Inline calibration save
   document.getElementById("btnSave").onclick = async () => {
     const u5 = Number(document.getElementById("in5h").value || 0);
     const uw = Number(document.getElementById("inWk").value || 0);
@@ -858,15 +957,11 @@
     state.contextLimitTokens = lim;
     renderTelemetry();
     await callServer("save_prism_quota", {
-      fiveHourUsedPct: u5,
-      weeklyUsedPct: uw,
-      contextLimitTokens: lim,
-      selectedConversationId: selectedConvId
+      fiveHourUsedPct: u5, weeklyUsedPct: uw, contextLimitTokens: lim, selectedConversationId: selectedConvId
     });
-    document.getElementById("bubble").textContent = "已记住新额度啦 ✦";
+    bubble.textContent = "已记住新额度啦 ✦";
   };
 
-  // Auto-poll every 3.5s when host is connected so active conversation context updates live!
   setInterval(() => {
     if (hostReady) callServer("refresh_prism_telemetry", { conversationId: selectedConvId });
   }, 3500);
@@ -881,6 +976,7 @@
   }
 
   setPose("peek", false);
+  requestAnimationFrame(resetToFloorCenter);
   renderTelemetry();
 
   (async function init() {
@@ -888,7 +984,7 @@
       try {
         const res = await sendRequest("ui/initialize", {
           protocolVersion: "2026-01-26",
-          appInfo: { name: "Gemini 星宠", version: "0.3.0" },
+          appInfo: { name: "Gemini 星宠", version: "0.4.0" },
           appCapabilities: {}
         });
         hostReady = true;

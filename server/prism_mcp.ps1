@@ -207,7 +207,14 @@ while ($true) {
                             @{
                                 uri = "ui://prism/dashboard.html"
                                 name = "Gemini 星宠"
-                                description = "Interactive Gemini Starlight Cat mascot with hover quota/context HUD and dynamic themes."
+                                description = "Interactive Gemini Starlight Cat mascot with physics drag/drop, hover telemetry HUD, and dynamic themes."
+                                mimeType = "text/html;profile=mcp-app"
+                                _meta = @{ ui = @{ prefersBorder = $false }; "com.google.antigravity/ui" = @{ scrollable = $false } }
+                            }
+                            @{
+                                uri = "ui://prism/pet-inline.html"
+                                name = "Gemini 星宠（对话极简卡）"
+                                description = "Compact inline starlight ledge widget with draggable Gemini cat mascot and hover quota/context HUD."
                                 mimeType = "text/html;profile=mcp-app"
                                 _meta = @{ ui = @{ prefersBorder = $false }; "com.google.antigravity/ui" = @{ scrollable = $false } }
                             }
@@ -217,17 +224,20 @@ while ($true) {
             }
             "resources/read" {
                 $uri = if ($req.params) { [string]$req.params.uri } else { "" }
-                if ($uri -ne "ui://prism/dashboard.html") {
+                if ($uri -ne "ui://prism/dashboard.html" -and $uri -ne "ui://prism/pet-inline.html") {
                     Write-Rpc @{ jsonrpc = "2.0"; id = $id; error = @{ code = -32602; message = "Unknown resource: $uri" } }
                     break
                 }
                 $html = [System.IO.File]::ReadAllText($UiPath, [System.Text.Encoding]::UTF8)
+                if ($uri -eq "ui://prism/pet-inline.html") {
+                    $html = $html.Replace('<body data-mode="pane">', '<body data-mode="inline">')
+                }
                 Write-Rpc @{
                     jsonrpc = "2.0"; id = $id
                     result  = @{
                         contents = @(
                             @{
-                                uri = "ui://prism/dashboard.html"
+                                uri = $uri
                                 mimeType = "text/html;profile=mcp-app"
                                 text = $html
                                 _meta = @{ ui = @{ prefersBorder = $false }; "com.google.antigravity/ui" = @{ scrollable = $false } }
@@ -243,7 +253,7 @@ while ($true) {
                         tools = @(
                             @{
                                 name = "open_prism_dashboard"
-                                description = "Open the interactive Gemini Starlight pixel mascot with hover quota HUD and live per-conversation context switching."
+                                description = "Open Gemini 星宠 side-pane / full view with draggable pixel cat mascot, hover quota HUD, and live per-conversation context switching."
                                 inputSchema = @{ type = "object"; properties = @{ conversationId = @{ type = "string" } } }
                                 _meta = @{
                                     ui = @{ resourceUri = "ui://prism/dashboard.html" }
@@ -253,6 +263,14 @@ while ($true) {
                                             @{ type = "global";   title = "Gemini 星宠" }
                                         )
                                     }
+                                }
+                            }
+                            @{
+                                name = "summon_starlight_pet"
+                                description = "Render a compact inline draggable Gemini pixel cat widget directly inside the conversation."
+                                inputSchema = @{ type = "object"; properties = @{ conversationId = @{ type = "string" } } }
+                                _meta = @{
+                                    ui = @{ resourceUri = "ui://prism/pet-inline.html" }
                                 }
                             }
                             @{
@@ -286,7 +304,7 @@ while ($true) {
                 $tname    = if ($req.params) { [string]$req.params.name } else { "" }
                 $toolArgs = if ($req.params -and $req.params.arguments) { $req.params.arguments } else { @{} }
 
-                if ($tname -eq "open_prism_dashboard" -or $tname -eq "refresh_prism_telemetry") {
+                if ($tname -eq "open_prism_dashboard" -or $tname -eq "summon_starlight_pet" -or $tname -eq "refresh_prism_telemetry") {
                     $reqCid = if ($toolArgs.PSObject.Properties["conversationId"]) { [string]$toolArgs.conversationId } else { "" }
                     if (-not [string]::IsNullOrWhiteSpace($reqCid)) {
                         $stTmp = Load-State

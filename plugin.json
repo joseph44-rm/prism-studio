@@ -2,7 +2,7 @@
   "name": "prism-studio",
   "displayName": "Prism Studio",
   "description": "5 animated optical & starlight UI themes plus an interactive Gemini Starlight pixel cat mascot with hover quota/context HUD and per-conversation switching.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "logo": "assets/logo.svg",
   "author": {
     "name": "joseph44-rm",
@@ -12,8 +12,8 @@
   "repository": "https://github.com/joseph44-rm/prism-studio",
   "license": "MIT",
   "suggestedPrompts": [
-    "召唤 Gemini 星宠互动桌宠面板",
-    "切换查看不同对话的实时上下文占用",
-    "把界面主题切换成动态的 Gemini Starlight"
+    "在对话里召唤一只小巧的 Gemini 星宠卡片",
+    "打开侧边栏 Gemini 星宠面板并实时查看当前对话上下文",
+    "切换动态星光主题 Gemini Starlight"
   ]
 }
