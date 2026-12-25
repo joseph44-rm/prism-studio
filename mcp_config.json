@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "prism": {
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${PLUGIN_ROOT}/server/prism_mcp.ps1",
+        "--data-dir=${PLUGIN_DATA}"
+      ]
+    }
+  }
+}

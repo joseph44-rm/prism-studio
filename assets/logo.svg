@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#111520"/>
+      <stop offset="100%" stop-color="#090B10"/>
+    </linearGradient>
+    <linearGradient id="ringA" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10A37F"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="ringB" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0A45D6"/>
+      <stop offset="100%" stop-color="#A78BFA"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="10" width="108" height="108" rx="26" fill="url(#bg)" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2"/>
+  <circle cx="64" cy="64" r="36" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="7"/>
+  <circle cx="64" cy="64" r="36" fill="none" stroke="url(#ringA)" stroke-width="7" stroke-linecap="round" stroke-dasharray="165 226" transform="rotate(-90 64 64)"/>
+  <circle cx="64" cy="64" r="23" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="6"/>
+  <circle cx="64" cy="64" r="23" fill="none" stroke="url(#ringB)" stroke-width="6" stroke-linecap="round" stroke-dasharray="98 145" transform="rotate(-20 64 64)"/>
+  <polygon points="64,49 77,71 51,71" fill="none" stroke="#F4F6FA" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>

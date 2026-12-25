@@ -1,0 +1,19 @@
+{
+  "name": "prism-studio",
+  "displayName": "Prism Studio",
+  "description": "ChatGPT-inspired optical UI themes (Obsidian Dark & Alabaster Light) and a circular ring telemetry dashboard for 5h/weekly quota and context occupancy.",
+  "version": "0.1.0",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "joseph44-rm",
+    "url": "https://github.com/joseph44-rm"
+  },
+  "homepage": "https://github.com/joseph44-rm/prism-studio",
+  "repository": "https://github.com/joseph44-rm/prism-studio",
+  "license": "MIT",
+  "suggestedPrompts": [
+    "打开 Prism 环形额度与上下文仪表盘",
+    "把今天的 5 小时和周额度同步到 Prism 面板",
+    "介绍 Prism Obsidian 和 Prism Alabaster 两套主题"
+  ]
+}
