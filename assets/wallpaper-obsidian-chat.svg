@@ -1,13 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" preserveAspectRatio="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
   <defs>
-    <radialGradient id="topGlow" cx="50%" cy="0%" r="72%">
-      <stop offset="0%" stop-color="#10A37F" stop-opacity="0.09"/>
-      <stop offset="55%" stop-color="#2563EB" stop-opacity="0.035"/>
+    <radialGradient id="obsBot" cx="50%" cy="100%" r="55%">
+      <stop offset="0%" stop-color="#10A37F" stop-opacity="0.22"/>
+      <stop offset="45%" stop-color="#2563EB" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0B0D11" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="obsTop" cx="50%" cy="0%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.06"/>
       <stop offset="100%" stop-color="#0B0D11" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <rect width="1200" height="1600" fill="#0B0D11"/>
-  <rect width="1200" height="1600" fill="url(#topGlow)"/>
-  <line x1="24" y1="0" x2="24" y2="1600" stroke="#FFFFFF" stroke-opacity="0.035" stroke-width="1"/>
-  <line x1="1176" y1="0" x2="1176" y2="1600" stroke="#FFFFFF" stroke-opacity="0.035" stroke-width="1"/>
+  <rect width="1600" height="1000" fill="#0B0D11"/>
+  <rect width="1600" height="1000" fill="url(#obsBot)"/>
+  <rect width="1600" height="1000" fill="url(#obsTop)"/>
+  <line x1="0" y1="860" x2="1600" y2="860" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1"/>
 </svg>

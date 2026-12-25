@@ -1,0 +1,57 @@
+{
+  "id": "prism-aurora",
+  "label": "Prism Aurora",
+  "mode": "dark",
+  "seeds": {
+    "background": "#070B14",
+    "foreground": "#EEF2FA",
+    "primary": "#14B8A6",
+    "primaryForeground": "#041614",
+    "codeForeground": "#5EEAD4",
+    "sidebar": "#04070E",
+    "card": "#0E1422",
+    "homeGlow": "#2DD4BF2E",
+    "border": "#FFFFFF14",
+    "cardBorder": "#5EEAD422",
+    "sidebarStrong": "#020408",
+    "cardStrong": "#131C30",
+    "borderStrong": "#FFFFFF24",
+    "cardBorderStrong": "#5EEAD438",
+    "link": "#38BDF8",
+    "success": "#2DD4BF",
+    "warning": "#FBBF24",
+    "error": "#FB7185"
+  },
+  "syntax": {
+    "comment": "#7A869E",
+    "punctuation": "#94A3B8",
+    "property": "#5EEAD4",
+    "deleted": "#FB7185",
+    "inserted": "#2DD4BF",
+    "tag": "#38BDF8",
+    "constant": "#E879F9",
+    "number": "#FCD34D",
+    "string": "#6EE7B7",
+    "attrName": "#7DD3FC",
+    "builtin": "#2DD4BF",
+    "operator": "#CBD5E1",
+    "variable": "#E2E8F0",
+    "attrValue": "#6EE7B7",
+    "keyword": "#A78BFA",
+    "function": "#38BDF8",
+    "className": "#5EEAD4",
+    "regex": "#F472B6"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/wallpaper-aurora-home.svg",
+      "rendering": "auto",
+      "opacity": 0.95
+    },
+    "chat": {
+      "src": "assets/wallpaper-aurora-chat.svg",
+      "rendering": "auto",
+      "opacity": 0.95
+    }
+  }
+}

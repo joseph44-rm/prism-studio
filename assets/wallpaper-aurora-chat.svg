@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <style>
+    @keyframes breathe {
+      0%, 100% { opacity: 0.85; }
+      50% { opacity: 1; }
+    }
+    .glow { animation: breathe 12s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .glow { animation: none; } }
+  </style>
+  <defs>
+    <radialGradient id="acBot" cx="50%" cy="100%" r="60%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.26"/>
+      <stop offset="38%" stop-color="#6366F1" stop-opacity="0.16"/>
+      <stop offset="70%" stop-color="#A855F7" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#070B14" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="acTop" cx="20%" cy="10%" r="45%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#070B14" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="#070B14"/>
+  <rect class="glow" width="1600" height="1000" fill="url(#acBot)"/>
+  <rect width="1600" height="1000" fill="url(#acTop)"/>
+</svg>
