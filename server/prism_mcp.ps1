@@ -10,6 +10,8 @@ $ErrorActionPreference = "Stop"
 
 $PluginRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $UiPath     = Join-Path $PluginRoot "ui\dashboard.html"
+$ServerVersion = "0.4.3"
+$script:LastTitleSource = "saved_cache"
 
 if ([string]::IsNullOrWhiteSpace($DataDir)) {
     $DataDir = Join-Path $env:LOCALAPPDATA "prism-studio"
@@ -125,6 +127,7 @@ function Get-ConversationTranscriptInfo([string]$trPath, [bool]$hasCsEntry) {
 function Get-ConversationListAndContext([hashtable]$savedTitles) {
     $brainDir = Join-Path $env:USERPROFILE ".gemini\antigravity\brain"
     $csMap = @{}
+    $script:LastTitleSource = "saved_cache"
 
     # 1. Try official ConversationService/ListConversations if LS env is present
     if ($env:ANTIGRAVITY_LS_ADDRESS -and $env:ANTIGRAVITY_CSRF_TOKEN) {
@@ -135,7 +138,7 @@ function Get-ConversationListAndContext([hashtable]$savedTitles) {
             }
             $resp = Invoke-WebRequest -Method Post -UseBasicParsing `
                 -Uri "http://$($env:ANTIGRAVITY_LS_ADDRESS)/product.v1.ConversationService/ListConversations" `
-                -ContentType "application/json; charset=utf-8" -Headers $hdr -Body '{"pageSize":12,"includeArchived":false}' -TimeoutSec 2
+                -ContentType "application/json; charset=utf-8" -Headers $hdr -Body '{"pageSize":50,"includeArchived":false}' -TimeoutSec 2
             $rawJson = [System.Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray())
             $parsed = $rawJson | ConvertFrom-Json
             foreach ($c in @($parsed.conversations)) {
@@ -144,10 +147,11 @@ function Get-ConversationListAndContext([hashtable]$savedTitles) {
                 $run   = if ($c.state -and $c.state.runState) { [string]$c.state.runState } else { "RUN_STATE_IDLE" }
                 $csMap[$c.id] = @{ title = $title; runState = $run }
             }
+            if ($csMap.Count -gt 0) { $script:LastTitleSource = "sidebar_live" }
         } catch { }
     }
 
-    # 2. Inspect local brain transcripts for exact titles, tokens, and cache hit rate
+    # 2. Inspect local brain transcripts for exact tokens and cache hit rate (titles strictly from sidebar/savedTitles)
     $list = New-Object System.Collections.ArrayList
     if (Test-Path $brainDir) {
         $dirs = Get-ChildItem -Path $brainDir -Directory -ErrorAction SilentlyContinue |
@@ -155,6 +159,7 @@ function Get-ConversationListAndContext([hashtable]$savedTitles) {
         foreach ($d in $dirs) {
             try {
                 $cid = $d.Name
+                if ($csMap.Count -gt 0 -and -not $csMap.ContainsKey($cid)) { continue }
                 $trPath = Join-Path $d.FullName ".system_generated\logs\transcript.jsonl"
                 if (-not (Test-Path -LiteralPath $trPath -ErrorAction Stop)) { continue }
                 $fi = Get-Item -LiteralPath $trPath -ErrorAction Stop
@@ -248,6 +253,8 @@ function Build-Telemetry([string]$requestedConvId = "") {
     } else {
         $st["sourceMode"] = "manual_calibration"
     }
+    $st["serverVersion"] = $ServerVersion
+    $st["titleSource"] = $script:LastTitleSource
     return $st
 }
 
@@ -277,7 +284,7 @@ while ($true) {
                     result  = @{
                         protocolVersion = $pv
                         capabilities    = @{ tools = @{}; resources = @{} }
-                        serverInfo      = @{ name = "prism-studio"; version = "0.3.0" }
+                        serverInfo      = @{ name = "prism-studio"; version = $ServerVersion }
                     }
                 }
             }
