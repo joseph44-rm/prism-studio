@@ -1,4 +1,4 @@
-$DataDir = ""
+﻿$DataDir = ""
 foreach ($a in $args) {
     if ($a -like "--data-dir=*") { $DataDir = $a.Substring(11).Trim('"') }
     elseif ($a -like "-DataDir=*") { $DataDir = $a.Substring(9).Trim('"') }
@@ -22,14 +22,14 @@ $StateFile = Join-Path $DataDir "quota_state.json"
 function Get-DefaultState {
     return @{
         sourceMode              = "manual_calibration"
-        fiveHourUsedPct         = 18
-        fiveHourResetAtIso      = (Get-Date).AddHours(3.5).ToUniversalTime().ToString("o")
-        weeklyUsedPct           = 24
-        weeklyResetAtIso        = (Get-Date).AddDays(4.2).ToUniversalTime().ToString("o")
+        fiveHourUsedPct         = 14
+        fiveHourResetAtIso      = (Get-Date).AddHours(3.8).ToUniversalTime().ToString("o")
+        weeklyUsedPct           = 22
+        weeklyResetAtIso        = (Get-Date).AddDays(4.5).ToUniversalTime().ToString("o")
         contextLimitTokens      = 1000000
         contextEstimatedTokens  = 0
         contextOverrideK        = -1
-        contextSource           = "transcript_estimate"
+        selectedConversationId  = "auto"
         updatedAt               = (Get-Date).ToUniversalTime().ToString("o")
     }
 }
@@ -49,23 +49,64 @@ function Load-State {
 
 function Save-State([hashtable]$st) {
     $st["updatedAt"] = (Get-Date).ToUniversalTime().ToString("o")
-    $json = $st | ConvertTo-Json -Depth 5
+    $json = $st | ConvertTo-Json -Depth 6
     [System.IO.File]::WriteAllText($StateFile, $json, (New-Object System.Text.UTF8Encoding($false)))
 }
 
-function Estimate-LatestTranscriptTokens {
+function Get-ConversationListAndContext {
     $brainDir = Join-Path $env:USERPROFILE ".gemini\antigravity\brain"
-    if (-not (Test-Path $brainDir)) { return 0 }
-    try {
-        $latest = Get-ChildItem -Path $brainDir -Filter "transcript.jsonl" -Recurse -Depth 3 -ErrorAction SilentlyContinue |
-            Sort-Object LastWriteTime -Descending |
-            Select-Object -First 1
-        if ($null -ne $latest) {
-            # Rough conservative character-to-token approximation (~3.5 chars/token for mixed CJK/EN/JSON)
-            return [int][math]::Round($latest.Length / 3.5)
+    $csMap = @{}
+
+    # 1. Try official ConversationService/ListConversations if LS env is present
+    if ($env:ANTIGRAVITY_LS_ADDRESS -and $env:ANTIGRAVITY_CSRF_TOKEN) {
+        try {
+            $hdr = @{
+                "Connect-Protocol-Version" = "1"
+                "x-antigravity-csrf-token" = $env:ANTIGRAVITY_CSRF_TOKEN
+            }
+            $resp = Invoke-RestMethod -Method Post `
+                -Uri "http://$($env:ANTIGRAVITY_LS_ADDRESS)/product.v1.ConversationService/ListConversations" `
+                -ContentType "application/json" -Headers $hdr -Body '{"pageSize":12,"includeArchived":false}' -TimeoutSec 2
+            foreach ($c in @($resp.conversations)) {
+                if ($null -eq $c) { continue }
+                $title = if ($c.annotations -and $c.annotations.title) { [string]$c.annotations.title } elseif ($c.state -and $c.state.summary) { [string]$c.state.summary } else { $c.id.Substring(0,8) }
+                $run   = if ($c.state -and $c.state.runState) { [string]$c.state.runState } else { "RUN_STATE_IDLE" }
+                $csMap[$c.id] = @{ title = $title; runState = $run }
+            }
+        } catch { }
+    }
+
+    # 2. Inspect local brain transcript sizes per conversation UUID
+    $list = New-Object System.Collections.ArrayList
+    if (Test-Path $brainDir) {
+        $dirs = Get-ChildItem -Path $brainDir -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' }
+        foreach ($d in $dirs) {
+            $cid = $d.Name
+            $trPath = Join-Path $d.FullName ".system_generated\logs\transcript.jsonl"
+            if (-not (Test-Path $trPath)) { continue }
+            $fi = Get-Item $trPath
+            # Skip tiny subagent logs (< 25 KB) unless registered in ConversationService
+            if (-not $csMap.ContainsKey($cid) -and $fi.Length -lt 25000 -and $csMap.Count -gt 0) { continue }
+
+            $estTokens = [int][math]::Round($fi.Length / 3.4)
+            $title = if ($csMap.ContainsKey($cid)) { $csMap[$cid].title } else { "对话 " + $cid.Substring(0, 6) }
+            $runSt = if ($csMap.ContainsKey($cid)) { $csMap[$cid].runState } else { "RUN_STATE_IDLE" }
+
+            [void]$list.Add([pscustomobject]@{
+                id              = $cid
+                title           = $title
+                runState        = $runSt
+                estimatedTokens = $estTokens
+                transcriptBytes = $fi.Length
+                updatedTs       = $fi.LastWriteTimeUtc.ToString("o")
+                sortKey         = $fi.LastWriteTimeUtc.Ticks
+            })
         }
-    } catch { }
-    return 0
+    }
+
+    $sorted = @($list | Sort-Object @{Expression={if($_.runState -eq 'RUN_STATE_RUNNING'){1}else{0}}; Descending=$true}, @{Expression='sortKey'; Descending=$true} | Select-Object -First 8)
+    return $sorted
 }
 
 function Try-ReadOfficialAgyUsage {
@@ -74,21 +115,51 @@ function Try-ReadOfficialAgyUsage {
     try {
         $out = & agy usage --json 2>$null
         if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($out)) { return $null }
-        $parsed = ($out -join "`n") | ConvertFrom-Json
-        return $parsed
+        return (($out -join "`n") | ConvertFrom-Json)
     } catch {
         return $null
     }
 }
 
-function Build-Telemetry {
+function Build-Telemetry([string]$requestedConvId = "") {
     $st = Load-State
-    $st["contextEstimatedTokens"] = Estimate-LatestTranscriptTokens
+    $convs = Get-ConversationListAndContext
+    $selId = if (-not [string]::IsNullOrWhiteSpace($requestedConvId)) { $requestedConvId } else { [string]$st["selectedConversationId"] }
+    if ([string]::IsNullOrWhiteSpace($selId)) { $selId = "auto" }
+
+    $active = $null
+    if ($selId -ne "auto") {
+        $active = $convs | Where-Object { $_.id -eq $selId } | Select-Object -First 1
+    }
+    if ($null -eq $active -and $convs.Count -gt 0) {
+        $active = $convs[0]
+    }
+
+    $st["selectedConversationId"] = $selId
+    if ($null -ne $active) {
+        $st["activeConversationId"]       = $active.id
+        $st["activeConversationTitle"]    = $active.title
+        $st["activeConversationRunState"] = $active.runState
+        $st["contextEstimatedTokens"]     = $active.estimatedTokens
+    } else {
+        $st["activeConversationId"]       = ""
+        $st["activeConversationTitle"]    = "暂无活跃对话"
+        $st["activeConversationRunState"] = "RUN_STATE_IDLE"
+        $st["contextEstimatedTokens"]     = 0
+    }
+    $st["conversations"] = @($convs | ForEach-Object {
+        @{
+            id              = $_.id
+            title           = $_.title
+            runState        = $_.runState
+            estimatedTokens = $_.estimatedTokens
+            updatedTs       = $_.updatedTs
+        }
+    })
+
     $agy = Try-ReadOfficialAgyUsage
     if ($null -ne $agy) {
         $st["sourceMode"] = "agy_cli"
-        $st["agyRaw"] = $agy
-        # Map common official quota keys if present
         if ($agy.PSObject.Properties["fiveHourUsedPct"]) { $st["fiveHourUsedPct"] = [double]$agy.fiveHourUsedPct }
         if ($agy.PSObject.Properties["weeklyUsedPct"])   { $st["weeklyUsedPct"]   = [double]$agy.weeklyUsedPct }
     } else {
@@ -109,16 +180,9 @@ while ($true) {
     if ([string]::IsNullOrWhiteSpace($line)) { continue }
 
     $req = $null
-    try {
-        $req = $line | ConvertFrom-Json
-    } catch {
-        continue
-    }
-
+    try { $req = $line | ConvertFrom-Json } catch { continue }
     $id     = $req.id
     $method = $req.method
-
-    # Notifications (no id) require no response
     if ($null -eq $id) { continue }
 
     try {
@@ -126,39 +190,26 @@ while ($true) {
             "initialize" {
                 $pv = if ($req.params -and $req.params.protocolVersion) { [string]$req.params.protocolVersion } else { "2025-03-26" }
                 Write-Rpc @{
-                    jsonrpc = "2.0"
-                    id      = $id
+                    jsonrpc = "2.0"; id = $id
                     result  = @{
                         protocolVersion = $pv
-                        capabilities    = @{
-                            tools     = @{}
-                            resources = @{}
-                        }
-                        serverInfo = @{
-                            name    = "prism-studio"
-                            version = "0.1.0"
-                        }
+                        capabilities    = @{ tools = @{}; resources = @{} }
+                        serverInfo      = @{ name = "prism-studio"; version = "0.3.0" }
                     }
                 }
             }
-            "ping" {
-                Write-Rpc @{ jsonrpc = "2.0"; id = $id; result = @{} }
-            }
+            "ping" { Write-Rpc @{ jsonrpc = "2.0"; id = $id; result = @{} } }
             "resources/list" {
                 Write-Rpc @{
-                    jsonrpc = "2.0"
-                    id      = $id
+                    jsonrpc = "2.0"; id = $id
                     result  = @{
                         resources = @(
                             @{
-                                uri         = "ui://prism/dashboard.html"
-                                name        = "Prism Telemetry Dashboard"
-                                description = "ChatGPT-inspired circular ring gauges for 5h/weekly quota and context occupancy."
-                                mimeType    = "text/html;profile=mcp-app"
-                                _meta       = @{
-                                    ui = @{ prefersBorder = $false }
-                                    "com.google.antigravity/ui" = @{ scrollable = $false }
-                                }
+                                uri = "ui://prism/dashboard.html"
+                                name = "Gemini 星宠"
+                                description = "Interactive Gemini Starlight Cat mascot with hover quota/context HUD and dynamic themes."
+                                mimeType = "text/html;profile=mcp-app"
+                                _meta = @{ ui = @{ prefersBorder = $false }; "com.google.antigravity/ui" = @{ scrollable = $false } }
                             }
                         )
                     }
@@ -172,18 +223,14 @@ while ($true) {
                 }
                 $html = [System.IO.File]::ReadAllText($UiPath, [System.Text.Encoding]::UTF8)
                 Write-Rpc @{
-                    jsonrpc = "2.0"
-                    id      = $id
+                    jsonrpc = "2.0"; id = $id
                     result  = @{
                         contents = @(
                             @{
-                                uri      = "ui://prism/dashboard.html"
+                                uri = "ui://prism/dashboard.html"
                                 mimeType = "text/html;profile=mcp-app"
-                                text     = $html
-                                _meta    = @{
-                                    ui = @{ prefersBorder = $false }
-                                    "com.google.antigravity/ui" = @{ scrollable = $false }
-                                }
+                                text = $html
+                                _meta = @{ ui = @{ prefersBorder = $false }; "com.google.antigravity/ui" = @{ scrollable = $false } }
                             }
                         )
                     }
@@ -191,81 +238,74 @@ while ($true) {
             }
             "tools/list" {
                 Write-Rpc @{
-                    jsonrpc = "2.0"
-                    id      = $id
+                    jsonrpc = "2.0"; id = $id
                     result  = @{
                         tools = @(
                             @{
-                                name        = "open_prism_dashboard"
-                                description = "Open the ChatGPT-style circular ring dashboard showing 5h quota, weekly quota, and context occupancy."
-                                inputSchema = @{
-                                    type       = "object"
-                                    properties = @{}
-                                }
+                                name = "open_prism_dashboard"
+                                description = "Open the interactive Gemini Starlight pixel mascot with hover quota HUD and live per-conversation context switching."
+                                inputSchema = @{ type = "object"; properties = @{ conversationId = @{ type = "string" } } }
                                 _meta = @{
                                     ui = @{ resourceUri = "ui://prism/dashboard.html" }
                                     "com.google.antigravity/ui" = @{
                                         entrypoints = @(
-                                            @{ type = "aux_pane"; title = "Prism Rings"; hideFloatingComposer = $false }
-                                            @{ type = "global";   title = "Prism Rings" }
+                                            @{ type = "aux_pane"; title = "Gemini 星宠"; hideFloatingComposer = $false }
+                                            @{ type = "global";   title = "Gemini 星宠" }
                                         )
                                     }
                                 }
                             }
                             @{
-                                name        = "refresh_prism_telemetry"
-                                description = "Refresh quota (via official agy CLI if installed, otherwise saved calibration) and local context transcript estimate."
-                                inputSchema = @{
-                                    type       = "object"
-                                    properties = @{}
-                                }
-                                _meta = @{
-                                    ui = @{ visibility = @("app", "model") }
-                                }
+                                name = "refresh_prism_telemetry"
+                                description = "Refresh live per-conversation context occupancy and quota status."
+                                inputSchema = @{ type = "object"; properties = @{ conversationId = @{ type = "string" } } }
+                                _meta = @{ ui = @{ visibility = @("app", "model") } }
                             }
                             @{
-                                name        = "save_prism_quota"
-                                description = "Save calibrated 5h quota %, weekly quota %, reset timers, and context limit to local plugin storage."
+                                name = "save_prism_quota"
+                                description = "Save calibrated 5h/weekly quota percentages, reset timers, context limit, or active conversation selection."
                                 inputSchema = @{
-                                    type       = "object"
+                                    type = "object"
                                     properties = @{
-                                        fiveHourUsedPct    = @{ type = "number" }
-                                        fiveHourResetHours = @{ type = "number" }
-                                        weeklyUsedPct      = @{ type = "number" }
-                                        weeklyResetDays    = @{ type = "number" }
-                                        contextLimitTokens = @{ type = "number" }
-                                        contextOverrideK   = @{ type = "number" }
+                                        fiveHourUsedPct        = @{ type = "number" }
+                                        fiveHourResetHours     = @{ type = "number" }
+                                        weeklyUsedPct          = @{ type = "number" }
+                                        weeklyResetDays        = @{ type = "number" }
+                                        contextLimitTokens     = @{ type = "number" }
+                                        contextOverrideK       = @{ type = "number" }
+                                        selectedConversationId = @{ type = "string" }
                                     }
                                 }
-                                _meta = @{
-                                    ui = @{ visibility = @("app", "model") }
-                                }
+                                _meta = @{ ui = @{ visibility = @("app", "model") } }
                             }
                         )
                     }
                 }
             }
             "tools/call" {
-                $tname = if ($req.params) { [string]$req.params.name } else { "" }
+                $tname    = if ($req.params) { [string]$req.params.name } else { "" }
                 $toolArgs = if ($req.params -and $req.params.arguments) { $req.params.arguments } else { @{} }
 
                 if ($tname -eq "open_prism_dashboard" -or $tname -eq "refresh_prism_telemetry") {
-                    $tele = Build-Telemetry
-                    $summary = "Prism Telemetry [$($tele.sourceMode)]: 5h used $($tele.fiveHourUsedPct)% (left $(100 - [int]$tele.fiveHourUsedPct)%), Weekly used $($tele.weeklyUsedPct)% (left $(100 - [int]$tele.weeklyUsedPct)%), Context est $($tele.contextEstimatedTokens) / $($tele.contextLimitTokens) tokens."
+                    $reqCid = if ($toolArgs.PSObject.Properties["conversationId"]) { [string]$toolArgs.conversationId } else { "" }
+                    if (-not [string]::IsNullOrWhiteSpace($reqCid)) {
+                        $stTmp = Load-State
+                        $stTmp["selectedConversationId"] = $reqCid
+                        Save-State $stTmp
+                    }
+                    $tele = Build-Telemetry $reqCid
+                    $summary = "Gemini 星宠 [$($tele.sourceMode)] | 对话「$($tele.activeConversationTitle)」约 $($tele.contextEstimatedTokens)/$($tele.contextLimitTokens) tokens | 5h 剩 $(100-[int]$tele.fiveHourUsedPct)% | 周剩 $(100-[int]$tele.weeklyUsedPct)%"
                     Write-Rpc @{
-                        jsonrpc = "2.0"
-                        id      = $id
-                        result  = @{
-                            content           = @(@{ type = "text"; text = $summary })
-                            structuredContent = $tele
-                        }
+                        jsonrpc = "2.0"; id = $id
+                        result  = @{ content = @(@{ type = "text"; text = $summary }); structuredContent = $tele }
                     }
                 } elseif ($tname -eq "save_prism_quota") {
                     $st = Load-State
-                    if ($toolArgs.PSObject.Properties["fiveHourUsedPct"])    { $st["fiveHourUsedPct"]    = [double]$toolArgs.fiveHourUsedPct }
-                    if ($toolArgs.PSObject.Properties["weeklyUsedPct"])      { $st["weeklyUsedPct"]      = [double]$toolArgs.weeklyUsedPct }
-                    if ($toolArgs.PSObject.Properties["contextLimitTokens"]) { $st["contextLimitTokens"] = [double]$toolArgs.contextLimitTokens }
-                    if ($toolArgs.PSObject.Properties["contextOverrideK"])   { $st["contextOverrideK"]   = [double]$toolArgs.contextOverrideK }
+                    if ($toolArgs.PSObject.Properties["fiveHourUsedPct"])        { $st["fiveHourUsedPct"]        = [double]$toolArgs.fiveHourUsedPct }
+                    if ($toolArgs.PSObject.Properties["weeklyUsedPct"])          { $st["weeklyUsedPct"]          = [double]$toolArgs.weeklyUsedPct }
+                    if ($toolArgs.PSObject.Properties["contextLimitTokens"])     { $st["contextLimitTokens"]     = [double]$toolArgs.contextLimitTokens }
+                    if ($toolArgs.PSObject.Properties["contextOverrideK"])       { $st["contextOverrideK"]       = [double]$toolArgs.contextOverrideK }
+                    if ($toolArgs.PSObject.Properties["selectedConversationId"]) { $st["selectedConversationId"] = [string]$toolArgs.selectedConversationId }
                     if ($toolArgs.PSObject.Properties["fiveHourResetHours"]) {
                         $st["fiveHourResetAtIso"] = (Get-Date).AddHours([double]$toolArgs.fiveHourResetHours).ToUniversalTime().ToString("o")
                     }
@@ -275,12 +315,8 @@ while ($true) {
                     Save-State $st
                     $tele = Build-Telemetry
                     Write-Rpc @{
-                        jsonrpc = "2.0"
-                        id      = $id
-                        result  = @{
-                            content           = @(@{ type = "text"; text = "Saved calibrated Prism quota state." })
-                            structuredContent = $tele
-                        }
+                        jsonrpc = "2.0"; id = $id
+                        result  = @{ content = @(@{ type = "text"; text = "Saved Gemini Starlight telemetry settings." }); structuredContent = $tele }
                     }
                 } else {
                     Write-Rpc @{ jsonrpc = "2.0"; id = $id; error = @{ code = -32601; message = "Unknown tool: $tname" } }
@@ -291,10 +327,6 @@ while ($true) {
             }
         }
     } catch {
-        Write-Rpc @{
-            jsonrpc = "2.0"
-            id      = $id
-            error   = @{ code = -32603; message = $_.Exception.Message }
-        }
+        Write-Rpc @{ jsonrpc = "2.0"; id = $id; error = @{ code = -32603; message = $_.Exception.Message } }
     }
 }

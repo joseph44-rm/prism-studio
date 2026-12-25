@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <style>
+    @keyframes horizonPulse {
+      0%, 100% { opacity: 0.78; transform: translateY(0px); }
+      50% { opacity: 1; transform: translateY(-10px); }
+    }
+    @keyframes starBlink {
+      0%, 100% { opacity: 0.25; }
+      50% { opacity: 0.88; }
+    }
+    .hz { animation: horizonPulse 11s ease-in-out infinite; }
+    .sb { animation: starBlink 5s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .hz, .sb { animation: none; } }
+  </style>
+  <defs>
+    <radialGradient id="slcBot" cx="50%" cy="100%" r="60%">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.30"/>
+      <stop offset="35%" stop-color="#F43F8C" stop-opacity="0.16"/>
+      <stop offset="68%" stop-color="#F59E0B" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#090714" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="slcTop" cx="82%" cy="8%" r="42%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#090714" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="#090714"/>
+  <rect class="hz" width="1600" height="1000" fill="url(#slcBot)"/>
+  <rect width="1600" height="1000" fill="url(#slcTop)"/>
+  <path class="sb" d="M180 820 L184 830 L194 834 L184 838 L180 848 L176 838 L166 834 L176 830 Z" fill="#FBBF24"/>
+  <path class="sb" d="M1410 790 L1414 800 L1424 804 L1414 808 L1410 818 L1406 808 L1396 804 L1406 800 Z" fill="#F472B6"/>
+</svg>

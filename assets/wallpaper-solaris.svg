@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <style>
+    @keyframes solarBreath {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+    .sol { animation: solarBreath 14s ease-in-out infinite; transform-origin: 800px 950px; }
+    @media (prefers-reduced-motion: reduce) { .sol { animation: none; } }
+  </style>
+  <defs>
+    <radialGradient id="se1" cx="50%" cy="100%" r="62%">
+      <stop offset="0%" stop-color="#F43F5E" stop-opacity="0.28"/>
+      <stop offset="40%" stop-color="#F59E0B" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#11090C" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="se2" cx="24%" cy="18%" r="48%">
+      <stop offset="0%" stop-color="#FB7185" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#11090C" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="#11090C"/>
+  <rect class="sol" width="1600" height="1000" fill="url(#se1)"/>
+  <rect width="1600" height="1000" fill="url(#se2)"/>
+  <circle cx="800" cy="240" r="240" fill="none" stroke="#FBBF24" stroke-opacity="0.11" stroke-width="1.2" stroke-dasharray="300 1200"/>
+</svg>

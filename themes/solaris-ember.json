@@ -1,0 +1,57 @@
+{
+  "id": "solaris-ember",
+  "label": "Solaris Ember",
+  "mode": "dark",
+  "seeds": {
+    "background": "#11090C",
+    "foreground": "#FAF2F0",
+    "primary": "#F43F5E",
+    "primaryForeground": "#FFFFFF",
+    "codeForeground": "#FBBF24",
+    "sidebar": "#0B0608",
+    "card": "#1C1014",
+    "homeGlow": "#F43F5E30",
+    "border": "#FB718520",
+    "cardBorder": "#FBBF2426",
+    "sidebarStrong": "#070305",
+    "cardStrong": "#241419",
+    "borderStrong": "#FB718536",
+    "cardBorderStrong": "#FBBF243E",
+    "link": "#FBBF24",
+    "success": "#34D399",
+    "warning": "#F59E0B",
+    "error": "#FB7185"
+  },
+  "syntax": {
+    "comment": "#A38A8F",
+    "punctuation": "#C7B2B6",
+    "property": "#FBBF24",
+    "deleted": "#FB7185",
+    "inserted": "#34D399",
+    "tag": "#FB7185",
+    "constant": "#F472B6",
+    "number": "#FDBA74",
+    "string": "#6EE7B7",
+    "attrName": "#FCD34D",
+    "builtin": "#FB923C",
+    "operator": "#F3D5DB",
+    "variable": "#FFF1F2",
+    "attrValue": "#6EE7B7",
+    "keyword": "#FB7185",
+    "function": "#FBBF24",
+    "className": "#FDE68A",
+    "regex": "#F472B6"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/wallpaper-solaris.svg",
+      "rendering": "auto",
+      "opacity": 0.95
+    },
+    "chat": {
+      "src": "assets/wallpaper-solaris.svg",
+      "rendering": "auto",
+      "opacity": 0.85
+    }
+  }
+}

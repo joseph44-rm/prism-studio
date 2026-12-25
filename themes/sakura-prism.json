@@ -1,0 +1,57 @@
+{
+  "id": "sakura-prism",
+  "label": "Sakura Prism",
+  "mode": "light",
+  "seeds": {
+    "background": "#FDF7FA",
+    "foreground": "#1D1024",
+    "primary": "#DB2777",
+    "primaryForeground": "#FFFFFF",
+    "codeForeground": "#7C3AED",
+    "sidebar": "#F6ECF3",
+    "card": "#FFFFFF",
+    "homeGlow": "#F472B62E",
+    "border": "#DB27771C",
+    "cardBorder": "#A855F722",
+    "sidebarStrong": "#EFE0EA",
+    "cardStrong": "#FFFFFF",
+    "borderStrong": "#DB277730",
+    "cardBorderStrong": "#A855F736",
+    "link": "#9333EA",
+    "success": "#0D9488",
+    "warning": "#B45309",
+    "error": "#DC2626"
+  },
+  "syntax": {
+    "comment": "#846C8C",
+    "punctuation": "#6B5274",
+    "property": "#9333EA",
+    "deleted": "#DC2626",
+    "inserted": "#0D9488",
+    "tag": "#DB2777",
+    "constant": "#B45309",
+    "number": "#C2410C",
+    "string": "#0F766E",
+    "attrName": "#7C3AED",
+    "builtin": "#BE185D",
+    "operator": "#4A3454",
+    "variable": "#2A1836",
+    "attrValue": "#0F766E",
+    "keyword": "#A21CAF",
+    "function": "#DB2777",
+    "className": "#7C3AED",
+    "regex": "#C2410C"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/wallpaper-sakura.svg",
+      "rendering": "auto",
+      "opacity": 0.94
+    },
+    "chat": {
+      "src": "assets/wallpaper-sakura.svg",
+      "rendering": "auto",
+      "opacity": 0.72
+    }
+  }
+}

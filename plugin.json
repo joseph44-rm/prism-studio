@@ -1,8 +1,8 @@
 {
   "name": "prism-studio",
   "displayName": "Prism Studio",
-  "description": "5 curated optical & aurora UI themes (Dark & Light) for native Appearance Preset switching, plus a compact circular-ring telemetry capsule.",
-  "version": "0.2.0",
+  "description": "5 animated optical & starlight UI themes plus an interactive Gemini Starlight pixel cat mascot with hover quota/context HUD and per-conversation switching.",
+  "version": "0.3.0",
   "logo": "assets/logo.svg",
   "author": {
     "name": "joseph44-rm",
@@ -12,8 +12,8 @@
   "repository": "https://github.com/joseph44-rm/prism-studio",
   "license": "MIT",
   "suggestedPrompts": [
-    "打开 Prism 紧凑环形额度条",
-    "对比五套 Prism 主题配色并指导我在设置里一键切换",
-    "校准今天的新 5 小时和周额度比例"
+    "召唤 Gemini 星宠互动桌宠面板",
+    "切换查看不同对话的实时上下文占用",
+    "把界面主题切换成动态的 Gemini Starlight"
   ]
 }

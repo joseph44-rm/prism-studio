@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <style>
+    @keyframes floatNebula {
+      0%, 100% { transform: translate(0px, 0px) scale(1); }
+      50% { transform: translate(30px, -22px) scale(1.05); }
+    }
+    @keyframes twinkleA {
+      0%, 100% { opacity: 0.25; transform: scale(0.85); }
+      50% { opacity: 0.95; transform: scale(1.15); }
+    }
+    @keyframes twinkleB {
+      0%, 100% { opacity: 0.85; transform: scale(1.1); }
+      50% { opacity: 0.2; transform: scale(0.8); }
+    }
+    @keyframes spinRing {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .neb { animation: floatNebula 18s ease-in-out infinite; transform-origin: center; }
+    .stA { animation: twinkleA 4.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .stB { animation: twinkleB 5.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .orb { animation: spinRing 90s linear infinite; transform-origin: 800px 260px; }
+    @media (prefers-reduced-motion: reduce) {
+      .neb, .stA, .stB, .orb { animation: none; }
+    }
+  </style>
+  <defs>
+    <radialGradient id="sl1" cx="46%" cy="22%" r="58%">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.28"/>
+      <stop offset="45%" stop-color="#6366F1" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#090714" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sl2" cx="76%" cy="84%" r="52%">
+      <stop offset="0%" stop-color="#F43F8C" stop-opacity="0.22"/>
+      <stop offset="48%" stop-color="#F59E0B" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#090714" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="#090714"/>
+  <g class="neb">
+    <rect width="1600" height="1000" fill="url(#sl1)"/>
+    <rect width="1600" height="1000" fill="url(#sl2)"/>
+  </g>
+  <g class="orb" fill="none">
+    <circle cx="800" cy="260" r="210" stroke="#C084FC" stroke-opacity="0.16" stroke-width="1.2" stroke-dasharray="280 90 140 120"/>
+    <circle cx="800" cy="260" r="320" stroke="#F472B6" stroke-opacity="0.11" stroke-width="1" stroke-dasharray="190 180 80 200"/>
+  </g>
+  <!-- 4-point twinkling starlight accents -->
+  <path class="stA" d="M260 190 L265 204 L279 209 L265 214 L260 228 L255 214 L241 209 L255 204 Z" fill="#FBBF24"/>
+  <path class="stB" d="M1310 160 L1314 171 L1325 175 L1314 179 L1310 190 L1306 179 L1295 175 L1306 171 Z" fill="#F472B6"/>
+  <path class="stA" d="M1180 720 L1185 734 L1199 739 L1185 744 L1180 758 L1175 744 L1161 739 L1175 734 Z" fill="#C084FC"/>
+  <path class="stB" d="M360 760 L364 770 L374 774 L364 778 L360 788 L356 778 L346 774 L356 770 Z" fill="#FBBF24"/>
+  <circle class="stA" cx="520" cy="140" r="2.2" fill="#E9D5FF"/>
+  <circle class="stB" cx="1060" cy="290" r="2.5" fill="#FDE68A"/>
+  <circle class="stA" cx="1420" cy="540" r="2" fill="#F9A8D4"/>
+</svg>
