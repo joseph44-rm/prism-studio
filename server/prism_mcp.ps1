@@ -30,6 +30,7 @@ function Get-DefaultState {
         contextEstimatedTokens  = 0
         contextOverrideK        = -1
         selectedConversationId  = "auto"
+        conversationTitles      = @{}
         updatedAt               = (Get-Date).ToUniversalTime().ToString("o")
     }
 }
@@ -40,10 +41,19 @@ function Load-State {
         try {
             $raw = [System.IO.File]::ReadAllText($StateFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
             foreach ($p in $raw.PSObject.Properties) {
-                $st[$p.Name] = $p.Value
+                if ($p.Name -eq "conversationTitles" -and $null -ne $p.Value) {
+                    $ht = @{}
+                    foreach ($tp in $p.Value.PSObject.Properties) {
+                        $ht[$tp.Name] = [string]$tp.Value
+                    }
+                    $st["conversationTitles"] = $ht
+                } else {
+                    $st[$p.Name] = $p.Value
+                }
             }
         } catch { }
     }
+    if (-not ($st["conversationTitles"] -is [hashtable])) { $st["conversationTitles"] = @{} }
     return $st
 }
 
@@ -112,7 +122,7 @@ function Get-ConversationTranscriptInfo([string]$trPath, [bool]$hasCsEntry) {
     return $info
 }
 
-function Get-ConversationListAndContext {
+function Get-ConversationListAndContext([hashtable]$savedTitles) {
     $brainDir = Join-Path $env:USERPROFILE ".gemini\antigravity\brain"
     $csMap = @{}
 
@@ -123,10 +133,12 @@ function Get-ConversationListAndContext {
                 "Connect-Protocol-Version" = "1"
                 "x-antigravity-csrf-token" = $env:ANTIGRAVITY_CSRF_TOKEN
             }
-            $resp = Invoke-RestMethod -Method Post `
+            $resp = Invoke-WebRequest -Method Post -UseBasicParsing `
                 -Uri "http://$($env:ANTIGRAVITY_LS_ADDRESS)/product.v1.ConversationService/ListConversations" `
-                -ContentType "application/json" -Headers $hdr -Body '{"pageSize":12,"includeArchived":false}' -TimeoutSec 2
-            foreach ($c in @($resp.conversations)) {
+                -ContentType "application/json; charset=utf-8" -Headers $hdr -Body '{"pageSize":12,"includeArchived":false}' -TimeoutSec 2
+            $rawJson = [System.Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray())
+            $parsed = $rawJson | ConvertFrom-Json
+            foreach ($c in @($parsed.conversations)) {
                 if ($null -eq $c) { continue }
                 $title = if ($c.annotations -and $c.annotations.title) { [string]$c.annotations.title } elseif ($c.state -and $c.state.summary) { [string]$c.state.summary } else { "" }
                 $run   = if ($c.state -and $c.state.runState) { [string]$c.state.runState } else { "RUN_STATE_IDLE" }
@@ -141,33 +153,35 @@ function Get-ConversationListAndContext {
         $dirs = Get-ChildItem -Path $brainDir -Directory -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -match '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' }
         foreach ($d in $dirs) {
-            $cid = $d.Name
-            $trPath = Join-Path $d.FullName ".system_generated\logs\transcript.jsonl"
-            if (-not (Test-Path $trPath)) { continue }
-            $fi = Get-Item -LiteralPath $trPath
-            $tinfo = Get-ConversationTranscriptInfo $trPath ($csMap.ContainsKey($cid))
-            if (-not $tinfo.isMain) { continue }
+            try {
+                $cid = $d.Name
+                $trPath = Join-Path $d.FullName ".system_generated\logs\transcript.jsonl"
+                if (-not (Test-Path -LiteralPath $trPath -ErrorAction Stop)) { continue }
+                $fi = Get-Item -LiteralPath $trPath -ErrorAction Stop
+                $tinfo = Get-ConversationTranscriptInfo $trPath ($csMap.ContainsKey($cid))
+                if (-not $tinfo.isMain) { continue }
 
-            $title = if ($csMap.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace($csMap[$cid].title)) {
-                $csMap[$cid].title
-            } elseif (-not [string]::IsNullOrWhiteSpace($tinfo.title)) {
-                $tinfo.title
-            } else {
-                "对话 " + $cid.Substring(0, 6)
-            }
-            $runSt = if ($csMap.ContainsKey($cid)) { $csMap[$cid].runState } else { "RUN_STATE_IDLE" }
+                $title = if ($csMap.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace($csMap[$cid].title)) {
+                    $csMap[$cid].title
+                } elseif ($null -ne $savedTitles -and $savedTitles.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace($savedTitles[$cid])) {
+                    [string]$savedTitles[$cid]
+                } else {
+                    "对话 " + $cid.Substring(0, 6)
+                }
+                $runSt = if ($csMap.ContainsKey($cid)) { $csMap[$cid].runState } else { "RUN_STATE_IDLE" }
 
-            [void]$list.Add([pscustomobject]@{
-                id              = $cid
-                title           = $title
-                runState        = $runSt
-                estimatedTokens = $tinfo.estimatedTokens
-                cacheHitPct     = $tinfo.cacheHitPct
-                model           = $tinfo.model
-                transcriptBytes = $fi.Length
-                updatedTs       = $fi.LastWriteTimeUtc.ToString("o")
-                sortKey         = $fi.LastWriteTimeUtc.Ticks
-            })
+                [void]$list.Add([pscustomobject]@{
+                    id              = $cid
+                    title           = $title
+                    runState        = $runSt
+                    estimatedTokens = $tinfo.estimatedTokens
+                    cacheHitPct     = $tinfo.cacheHitPct
+                    model           = $tinfo.model
+                    transcriptBytes = $fi.Length
+                    updatedTs       = $fi.LastWriteTimeUtc.ToString("o")
+                    sortKey         = $fi.LastWriteTimeUtc.Ticks
+                })
+            } catch { continue }
         }
     }
 
@@ -189,7 +203,7 @@ function Try-ReadOfficialAgyUsage {
 
 function Build-Telemetry([string]$requestedConvId = "") {
     $st = Load-State
-    $convs = Get-ConversationListAndContext
+    $convs = Get-ConversationListAndContext $st["conversationTitles"]
     $selId = if (-not [string]::IsNullOrWhiteSpace($requestedConvId)) { $requestedConvId } else { [string]$st["selectedConversationId"] }
     if ([string]::IsNullOrWhiteSpace($selId)) { $selId = "auto" }
 
@@ -323,7 +337,7 @@ while ($true) {
                             @{
                                 name = "open_prism_dashboard"
                                 description = "Open Gemini 星宠 side-pane / full view with draggable pixel cat mascot, hover quota HUD, and live per-conversation context switching."
-                                inputSchema = @{ type = "object"; properties = @{ conversationId = @{ type = "string" } } }
+                                inputSchema = @{ type = "object"; properties = @{ conversationId = @{ type = "string" }; conversationTitles = @{ type = "object" } } }
                                 _meta = @{
                                     ui = @{ resourceUri = "ui://prism/dashboard.html" }
                                     "com.google.antigravity/ui" = @{
@@ -337,7 +351,7 @@ while ($true) {
                             @{
                                 name = "summon_starlight_pet"
                                 description = "Render a compact inline draggable Gemini pixel cat widget directly inside the conversation."
-                                inputSchema = @{ type = "object"; properties = @{ conversationId = @{ type = "string" } } }
+                                inputSchema = @{ type = "object"; properties = @{ conversationId = @{ type = "string" }; conversationTitles = @{ type = "object" } } }
                                 _meta = @{
                                     ui = @{ resourceUri = "ui://prism/pet-inline.html" }
                                 }
@@ -350,7 +364,7 @@ while ($true) {
                             }
                             @{
                                 name = "save_prism_quota"
-                                description = "Save calibrated 5h/weekly quota percentages, reset timers, context limit, or active conversation selection."
+                                description = "Save calibrated 5h/weekly quota percentages, reset timers, context limit, conversation title mappings, or active conversation selection."
                                 inputSchema = @{
                                     type = "object"
                                     properties = @{
@@ -361,6 +375,7 @@ while ($true) {
                                         contextLimitTokens     = @{ type = "number" }
                                         contextOverrideK       = @{ type = "number" }
                                         selectedConversationId = @{ type = "string" }
+                                        conversationTitles     = @{ type = "object" }
                                     }
                                 }
                                 _meta = @{ ui = @{ visibility = @("app", "model") } }
@@ -375,9 +390,17 @@ while ($true) {
 
                 if ($tname -eq "open_prism_dashboard" -or $tname -eq "summon_starlight_pet" -or $tname -eq "refresh_prism_telemetry") {
                     $reqCid = if ($toolArgs.PSObject.Properties["conversationId"]) { [string]$toolArgs.conversationId } else { "" }
-                    if (-not [string]::IsNullOrWhiteSpace($reqCid)) {
+                    $hasTitles = $toolArgs.PSObject.Properties["conversationTitles"] -and $null -ne $toolArgs.conversationTitles
+                    if (-not [string]::IsNullOrWhiteSpace($reqCid) -or $hasTitles) {
                         $stTmp = Load-State
-                        $stTmp["selectedConversationId"] = $reqCid
+                        if (-not [string]::IsNullOrWhiteSpace($reqCid)) { $stTmp["selectedConversationId"] = $reqCid }
+                        if ($hasTitles) {
+                            foreach ($tp in $toolArgs.conversationTitles.PSObject.Properties) {
+                                if (-not [string]::IsNullOrWhiteSpace([string]$tp.Value)) {
+                                    $stTmp["conversationTitles"][$tp.Name] = [string]$tp.Value
+                                }
+                            }
+                        }
                         Save-State $stTmp
                     }
                     $tele = Build-Telemetry $reqCid
@@ -393,6 +416,13 @@ while ($true) {
                     if ($toolArgs.PSObject.Properties["contextLimitTokens"])     { $st["contextLimitTokens"]     = [double]$toolArgs.contextLimitTokens }
                     if ($toolArgs.PSObject.Properties["contextOverrideK"])       { $st["contextOverrideK"]       = [double]$toolArgs.contextOverrideK }
                     if ($toolArgs.PSObject.Properties["selectedConversationId"]) { $st["selectedConversationId"] = [string]$toolArgs.selectedConversationId }
+                    if ($toolArgs.PSObject.Properties["conversationTitles"] -and $null -ne $toolArgs.conversationTitles) {
+                        foreach ($tp in $toolArgs.conversationTitles.PSObject.Properties) {
+                            if (-not [string]::IsNullOrWhiteSpace([string]$tp.Value)) {
+                                $st["conversationTitles"][$tp.Name] = [string]$tp.Value
+                            }
+                        }
+                    }
                     if ($toolArgs.PSObject.Properties["fiveHourResetHours"]) {
                         $st["fiveHourResetAtIso"] = (Get-Date).AddHours([double]$toolArgs.fiveHourResetHours).ToUniversalTime().ToString("o")
                     }
