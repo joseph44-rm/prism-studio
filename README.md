@@ -2,7 +2,7 @@
 
 一套 **100% 遵循 Antigravity 官方扩展规范** 的纯源码插件包：无任何二进制可执行文件、无 CDP 调试注入、无未公开接口探测。
 
-## 核心亮点（v0.4.0）
+## 核心亮点（v0.4.3）
 
 ### 1. 五套高审美动态特效主题（外观预设一键切换）
 启用插件后，5 套带动态 SVG 极光/星芒壁纸的主题直接注册到 **Settings → Appearance → Preset**：
@@ -19,10 +19,33 @@
   - 空中松手 → 重力自由落体跌到底部星光栏，触发「啪叽压扁回弹 + 晕头转向 @ @」落地动画；
   - 轻戳点击 → 切换 **暗中观察 / >w< 元气 / 打盹** 三种表情。
 - **悬停显示用量、互动时自动消失**：鼠标静静悬停在星宠身上即展开毛玻璃用量浮窗（5h 额度、周额度、**按对话实时切换的上下文占用**），**一旦开始拖拽、掉落或点击互动，浮窗立即自动隐藏**不挡视野。
+- **真实侧边栏标题 & 精确 Token 遥测**：
+  - 优先通过官方 `ConversationService/ListConversations` 读取侧边栏真实标题（显式 UTF-8 解码，避免 Windows PowerShell 中文乱码），并自动过滤已不在侧边栏里的遗留目录；
+  - 支持通过 `conversationTitles` 参数或下拉框旁的 `✎` 按钮持久化自定义标题映射（即使后台进程未继承 `ANTIGRAVITY_LS_ADDRESS` 也能显示正确标题）；
+  - 直接从对话 `transcript.jsonl` 最新 `PLANNER_RESPONSE` 提取精确 token 用量与缓存命中率；
+  - 底部状态栏实时标出标题来源与后端版本（`侧边栏实时` / `标题缓存` · `v0.4.3`；若仍为旧进程会提示 `旧进程待重载`）。
 
 ---
 
-## 安装方式
+## MCP 工具一览
+
+| 工具名 | 作用 |
+| :--- | :--- |
+| `open_prism_dashboard` | 打开侧边栏 / 独立页 **Gemini 星宠**，支持传入 `conversationId` 与 `conversationTitles` |
+| `summon_starlight_pet` | 在对话内渲染紧凑可拖拽星宠卡片，支持传入 `conversationId` 与 `conversationTitles` |
+| `refresh_prism_telemetry` | 刷新当前对话上下文占用、缓存命中率、额度与侧边栏对话列表 |
+| `save_prism_quota` | 保存 5h / 周额度、重置倒计时、上下文上限、当前对话选择与 `conversationTitles` |
+
+## 更新日志
+
+- **v0.4.3**：`ListConversations` 成功时严格只保留侧边栏活跃对话；底部状态栏新增版本与标题来源指示（`侧边栏实时` / `标题缓存` / `旧进程待重载`）；同步对齐 `plugin.json` 与 `serverInfo.version`。
+- **v0.4.2**：新增 `conversationTitles` 持久化同步与 `✎` 手动重命名按钮；修复 Windows PowerShell 5.1 读取中文标题的 UTF-8 乱码问题；增加单目录无权限容错；新增 `rules/AGENTS.md`（标题同步规则与每次修改自动提交推送规则）。
+- **v0.4.1**：从 `transcript.jsonl` 提取精确 context token 与缓存命中率。
+- **v0.4.0**：加入重力拖拽与掉落物理动画、互动自动隐藏 HUD、186px 对话内嵌极简模式。
+
+---
+
+## 安装与更新
 ```powershell
 git clone https://github.com/joseph44-rm/prism-studio.git "$env:USERPROFILE\.gemini\config\plugins\prism-studio"
 ```
@@ -30,6 +53,15 @@ git clone https://github.com/joseph44-rm/prism-studio.git "$env:USERPROFILE\.gem
 1. 在 **Plugins** 启用 **Prism Studio**；
 2. 在 **Settings → Appearance → Preset** 直接一键切换 5 套动态主题；
 3. 在右侧栏 `+` 菜单或左侧栏打开 **Gemini 星宠**。
+
+> **更新后热重载**：拉取或修改 `server/prism_mcp.ps1` 后，请在 **Plugins → Prism Studio** 将插件**关闭再重新开启**，即可重启后台 MCP 进程加载新版本（无需重启客户端）。
+
+## 目录结构
+- `plugin.json` / `mcp_config.json`：插件清单与 MCP stdio 服务配置
+- `server/prism_mcp.ps1`：PowerShell MCP 后端服务（遥测、对话列表与标题同步）
+- `ui/dashboard.html`：星宠交互与用量浮窗界面（兼顾侧边栏与内嵌横条双模式）
+- `themes/` & `assets/`：5 套动态主题配置与 SVG 壁纸/图标
+- `rules/AGENTS.md`：插件内置规则（对话标题同步与 GitHub 提交推送约定）
 
 ## 协议
 MIT License
