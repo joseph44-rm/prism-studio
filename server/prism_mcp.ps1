@@ -53,6 +53,65 @@ function Save-State([hashtable]$st) {
     [System.IO.File]::WriteAllText($StateFile, $json, (New-Object System.Text.UTF8Encoding($false)))
 }
 
+function Get-ConversationTranscriptInfo([string]$trPath, [bool]$hasCsEntry) {
+    $info = @{
+        isMain          = $hasCsEntry
+        title           = ""
+        estimatedTokens = 0
+        cacheHitPct     = -1
+        model           = ""
+    }
+    try {
+        # Read first 4 lines for USER_EXPLICIT check & human-readable first-message title
+        $headLines = Get-Content -LiteralPath $trPath -TotalCount 4 -Encoding UTF8 -ErrorAction SilentlyContinue
+        foreach ($hl in @($headLines)) {
+            if ([string]::IsNullOrWhiteSpace($hl)) { continue }
+            $obj = $hl | ConvertFrom-Json -ErrorAction SilentlyContinue
+            if ($null -eq $obj) { continue }
+            if ($obj.type -eq "USER_INPUT") {
+                if ($obj.source -eq "USER_EXPLICIT") { $info.isMain = $true }
+                $raw = [string]$obj.content
+                if ($raw -match '(?s)<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>') {
+                    $info.isMain = $true
+                    $reqText = $Matches[1]
+                    $reqText = [regex]::Replace($reqText, '@\[[^\]]*\]', '').Trim()
+                    $reqText = [regex]::Replace($reqText, '\s+', ' ')
+                    if ($reqText.Length -gt 20) { $reqText = $reqText.Substring(0, 20) + "…" }
+                    if (-not [string]::IsNullOrWhiteSpace($reqText)) { $info.title = $reqText }
+                }
+                break
+            }
+        }
+        if (-not $info.isMain) { return $info }
+
+        # Read tail 16 lines to get EXACT latest PLANNER_RESPONSE token & cache telemetry!
+        $tailLines = Get-Content -LiteralPath $trPath -Tail 16 -Encoding UTF8 -ErrorAction SilentlyContinue
+        for ($idx = $tailLines.Count - 1; $idx -ge 0; $idx--) {
+            $tl = $tailLines[$idx]
+            if ([string]::IsNullOrWhiteSpace($tl) -or $tl -notlike '*"PLANNER_RESPONSE"*') { continue }
+            $p = $tl | ConvertFrom-Json -ErrorAction SilentlyContinue
+            if ($null -eq $p) { continue }
+            $inTok  = if ($p.PSObject.Properties["input_tokens"])      { [int64]$p.input_tokens } else { 0 }
+            $caTok  = if ($p.PSObject.Properties["cache_read_tokens"]) { [int64]$p.cache_read_tokens } else { 0 }
+            $outTok = if ($p.PSObject.Properties["output_tokens"])     { [int64]$p.output_tokens } else { 0 }
+            $tot = $inTok + $caTok + $outTok
+            if ($tot -gt 0) {
+                $info.estimatedTokens = [int]$tot
+                if (($inTok + $caTok) -gt 0) {
+                    $info.cacheHitPct = [math]::Round(($caTok / [double]($inTok + $caTok)) * 100, 1)
+                }
+                if ($p.PSObject.Properties["model"]) { $info.model = [string]$p.model }
+                break
+            }
+        }
+        if ($info.estimatedTokens -eq 0) {
+            $fi = Get-Item -LiteralPath $trPath
+            $info.estimatedTokens = [int][math]::Round($fi.Length / 3.4)
+        }
+    } catch { }
+    return $info
+}
+
 function Get-ConversationListAndContext {
     $brainDir = Join-Path $env:USERPROFILE ".gemini\antigravity\brain"
     $csMap = @{}
@@ -69,14 +128,14 @@ function Get-ConversationListAndContext {
                 -ContentType "application/json" -Headers $hdr -Body '{"pageSize":12,"includeArchived":false}' -TimeoutSec 2
             foreach ($c in @($resp.conversations)) {
                 if ($null -eq $c) { continue }
-                $title = if ($c.annotations -and $c.annotations.title) { [string]$c.annotations.title } elseif ($c.state -and $c.state.summary) { [string]$c.state.summary } else { $c.id.Substring(0,8) }
+                $title = if ($c.annotations -and $c.annotations.title) { [string]$c.annotations.title } elseif ($c.state -and $c.state.summary) { [string]$c.state.summary } else { "" }
                 $run   = if ($c.state -and $c.state.runState) { [string]$c.state.runState } else { "RUN_STATE_IDLE" }
                 $csMap[$c.id] = @{ title = $title; runState = $run }
             }
         } catch { }
     }
 
-    # 2. Inspect local brain transcript sizes per conversation UUID
+    # 2. Inspect local brain transcripts for exact titles, tokens, and cache hit rate
     $list = New-Object System.Collections.ArrayList
     if (Test-Path $brainDir) {
         $dirs = Get-ChildItem -Path $brainDir -Directory -ErrorAction SilentlyContinue |
@@ -85,19 +144,26 @@ function Get-ConversationListAndContext {
             $cid = $d.Name
             $trPath = Join-Path $d.FullName ".system_generated\logs\transcript.jsonl"
             if (-not (Test-Path $trPath)) { continue }
-            $fi = Get-Item $trPath
-            # Skip tiny subagent logs (< 25 KB) unless registered in ConversationService
-            if (-not $csMap.ContainsKey($cid) -and $fi.Length -lt 25000 -and $csMap.Count -gt 0) { continue }
+            $fi = Get-Item -LiteralPath $trPath
+            $tinfo = Get-ConversationTranscriptInfo $trPath ($csMap.ContainsKey($cid))
+            if (-not $tinfo.isMain) { continue }
 
-            $estTokens = [int][math]::Round($fi.Length / 3.4)
-            $title = if ($csMap.ContainsKey($cid)) { $csMap[$cid].title } else { "对话 " + $cid.Substring(0, 6) }
+            $title = if ($csMap.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace($csMap[$cid].title)) {
+                $csMap[$cid].title
+            } elseif (-not [string]::IsNullOrWhiteSpace($tinfo.title)) {
+                $tinfo.title
+            } else {
+                "对话 " + $cid.Substring(0, 6)
+            }
             $runSt = if ($csMap.ContainsKey($cid)) { $csMap[$cid].runState } else { "RUN_STATE_IDLE" }
 
             [void]$list.Add([pscustomobject]@{
                 id              = $cid
                 title           = $title
                 runState        = $runSt
-                estimatedTokens = $estTokens
+                estimatedTokens = $tinfo.estimatedTokens
+                cacheHitPct     = $tinfo.cacheHitPct
+                model           = $tinfo.model
                 transcriptBytes = $fi.Length
                 updatedTs       = $fi.LastWriteTimeUtc.ToString("o")
                 sortKey         = $fi.LastWriteTimeUtc.Ticks
@@ -141,11 +207,13 @@ function Build-Telemetry([string]$requestedConvId = "") {
         $st["activeConversationTitle"]    = $active.title
         $st["activeConversationRunState"] = $active.runState
         $st["contextEstimatedTokens"]     = $active.estimatedTokens
+        $st["cacheHitPct"]                = $active.cacheHitPct
     } else {
         $st["activeConversationId"]       = ""
         $st["activeConversationTitle"]    = "暂无活跃对话"
         $st["activeConversationRunState"] = "RUN_STATE_IDLE"
         $st["contextEstimatedTokens"]     = 0
+        $st["cacheHitPct"]                = -1
     }
     $st["conversations"] = @($convs | ForEach-Object {
         @{
@@ -153,6 +221,7 @@ function Build-Telemetry([string]$requestedConvId = "") {
             title           = $_.title
             runState        = $_.runState
             estimatedTokens = $_.estimatedTokens
+            cacheHitPct     = $_.cacheHitPct
             updatedTs       = $_.updatedTs
         }
     })
