@@ -42,6 +42,11 @@ $html = [System.IO.File]::ReadAllText($UiPath, [System.Text.Encoding]::UTF8)
 Assert-True ($html.Contains('<body data-mode="pane">')) "dashboard.html contains pane data-mode marker"
 Assert-True ($html.Contains('id="convSelect"')) "dashboard.html contains convSelect"
 Assert-True ($html.Contains('id="btnRename"')) "dashboard.html contains btnRename"
+Assert-True ($html.Contains('id="renameBar"')) "dashboard.html contains inline renameBar (no window.prompt)"
+Assert-True (-not $html.Contains('window.prompt(')) "dashboard.html does not use window.prompt"
+Assert-True ($html.Contains('id="ctxSpark"')) "dashboard.html contains ctxSpark sparkline"
+Assert-True ($html.Contains('id="btnCopy"')) "dashboard.html contains btnCopy"
+Assert-True ($html.Contains('id="compactBadge"')) "dashboard.html contains compactBadge"
 
 # 5. Unit test Unescape-PbtxtString
 $src = [System.IO.File]::ReadAllText($ServerPath, [System.Text.Encoding]::UTF8)

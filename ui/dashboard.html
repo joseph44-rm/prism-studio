@@ -157,6 +157,50 @@
     background: rgba(45, 212, 191, 0.18); color: var(--teal); letter-spacing: 0.4px;
   }
   .live-tag.idle { background: rgba(168, 85, 247, 0.16); color: #C084FC; }
+  .live-tag.warn { background: rgba(251, 191, 36, 0.22); color: var(--gold); }
+  .live-tag.crit { background: rgba(251, 113, 133, 0.24); color: var(--rose); animation: pulseWarn 1.4s ease-in-out infinite; }
+  @keyframes pulseWarn { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
+  .icon-btn {
+    appearance: none; border: none; background: transparent; color: var(--muted);
+    cursor: pointer; padding: 1px 5px; font-size: 10.5px; border-radius: 6px; transition: color 0.15s, background 0.15s;
+  }
+  .icon-btn:hover { color: var(--txt); background: rgba(255,255,255,0.08); }
+  .rename-bar {
+    position: absolute; left: 12px; top: 40px; z-index: 12;
+    display: none; align-items: center; gap: 5px; flex-wrap: wrap;
+    padding: 6px 8px; border-radius: 12px;
+    background: rgba(11, 8, 24, 0.96); border: 1px solid rgba(244, 114, 182, 0.5);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    max-width: calc(100% - 24px);
+  }
+  [data-theme="light"] .rename-bar { background: rgba(255, 255, 255, 0.98); }
+  .rename-bar.open { display: flex; }
+  .rename-bar input {
+    background: rgba(255,255,255,0.08); border: 1px solid var(--border);
+    color: var(--txt); border-radius: 8px; padding: 3px 8px; font-size: 11px;
+    font-family: inherit; width: 170px; outline: none;
+  }
+  .hud-subbar {
+    margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--border-soft);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    font-size: 9.8px; color: var(--muted);
+  }
+  .hud-badges { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .model-pill {
+    padding: 1px 6px; border-radius: 999px; font-size: 9.2px; font-weight: 700;
+    background: rgba(168, 85, 247, 0.18); color: var(--txt); border: 1px solid var(--border-soft);
+  }
+  .spark-wrap { display: inline-flex; align-items: center; gap: 5px; }
+  .spark-svg { width: 68px; height: 18px; overflow: visible; }
+  .mini-step-btn {
+    appearance: none; border: 1px solid var(--border); background: var(--glass);
+    color: var(--muted); font-family: inherit; font-size: 9.2px; font-weight: 700;
+    padding: 1px 5px; border-radius: 6px; cursor: pointer;
+  }
+  .mini-step-btn:hover { color: var(--txt); border-color: var(--pink); }
+  .expired-txt { color: var(--gold) !important; font-weight: 700; }
+  .hud-item.warn-ring { border-color: rgba(251, 191, 36, 0.45); }
+  .hud-item.crit-ring { border-color: rgba(251, 113, 133, 0.65); animation: pulseWarn 1.6s ease-in-out infinite; }
   select.conv-select {
     appearance: none; background: transparent; border: none; color: var(--txt);
     font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer; outline: none; max-width: 210px;
@@ -342,9 +386,18 @@
           <select class="conv-select" id="convSelect">
             <option value="auto">自动跟随活跃对话</option>
           </select>
-          <button class="pill-btn" id="btnRename" title="重命名当前对话标题" style="padding:1px 6px;font-size:10px;border:none;background:transparent;">✎</button>
+          <button class="icon-btn" id="btnRename" title="置顶自定义标题（或恢复侧边栏）">✎</button>
+          <button class="icon-btn" id="btnCopy" title="复制当前额度与上下文摘要">📋</button>
         </div>
         <span class="hover-hint" id="hoverHint">✦ 拎起来丢一丢 · 停手悬停看额度</span>
+      </div>
+
+      <!-- Inline Rename Bar (iframe-sandbox safe, replaces window.prompt!) -->
+      <div class="rename-bar" id="renameBar">
+        <input type="text" id="renameInput" placeholder="输入置顶别名…" maxlength="60" />
+        <button class="pill-btn" id="btnRenameSave" style="padding:2px 8px;font-size:10px;">置顶</button>
+        <button class="pill-btn" id="btnRenameReset" style="padding:2px 8px;font-size:10px;" title="清除别名，恢复跟随侧边栏">恢复侧栏</button>
+        <button class="pill-btn" id="btnRenameCancel" style="padding:2px 7px;font-size:10px;">取消</button>
       </div>
 
       <!-- Hover Telemetry HUD (auto-hides on drag/fall/poke!) -->
@@ -372,7 +425,7 @@
               <span class="hud-sub" id="twk">距重置 4天</span>
             </div>
           </div>
-          <div class="hud-item">
+          <div class="hud-item" id="ctxItem">
             <svg class="mini-ring" viewBox="0 0 40 40">
               <circle class="mini-bg" cx="20" cy="20" r="15"/>
               <circle class="mini-fg" id="rctx" cx="20" cy="20" r="15" stroke-dasharray="94.25" stroke-dashoffset="0"/>
@@ -384,15 +437,34 @@
             </div>
           </div>
         </div>
+        <div class="hud-subbar" id="hudSubBar">
+          <div class="hud-badges">
+            <span class="model-pill" id="modelPill">Gemini</span>
+            <span class="live-tag idle" id="compactBadge" style="display:none;">建议 /compact</span>
+            <span id="deltaStat">本轮 +0</span>
+          </div>
+          <div class="spark-wrap" title="当前对话近期上下文趋势">
+            <span id="avgCacheTxt">均缓存 —</span>
+            <svg class="spark-svg" id="ctxSpark" viewBox="0 0 68 18"></svg>
+          </div>
+        </div>
         <div class="hud-foot">
           <span id="modeFoot">按对话实时估算 · 3s 自动刷新</span>
           <div class="inline-edit">
-            <span>校准已用%:</span>
+            <span>5h%:</span>
             <input type="number" id="in5h" min="0" max="100" value="14"/>
+            <button class="mini-step-btn" id="btn5hP1" title="5h 已用 +1%">+1</button>
+            <button class="mini-step-btn" id="btn5hP5" title="5h 已用 +5%">+5</button>
+            <button class="mini-step-btn" id="btn5hZero" title="清零并重置 5h 倒计时">0</button>
+            <span>周%:</span>
             <input type="number" id="inWk" min="0" max="100" value="22"/>
-            <select id="inLim">
+            <input type="number" id="in5hReset" min="0.1" max="24" step="0.5" placeholder="h" title="可选：重置5h倒计时(小时)" style="width:32px;"/>
+            <input type="number" id="inWkReset" min="0.5" max="30" step="0.5" placeholder="天" title="可选：重置周倒计时(天)" style="width:32px;"/>
+            <select id="inLim" title="为当前对话设置上下文上限">
               <option value="200000">200K</option>
+              <option value="500000">500K</option>
               <option value="1000000" selected>1M</option>
+              <option value="2000000">2M</option>
             </select>
             <button class="pill-btn" id="btnSave" style="padding:2px 8px;font-size:10px;">保存</button>
           </div>
@@ -859,9 +931,9 @@
     if (n >= 1000) return Math.round(n / 1000) + "K";
     return String(n);
   }
-  function fmtCountdown(iso, showDays) {
+  function fmtCountdown(iso, showDays, expired) {
     const dMs = new Date(iso).getTime() - Date.now();
-    if (isNaN(dMs) || dMs <= 0) return "即将重置";
+    if (expired || isNaN(dMs) || dMs <= 0) return "已过重置点 · 待校准";
     const s = Math.floor(dMs / 1000);
     const d = Math.floor(s / 86400);
     const h = Math.floor((s % 86400) / 3600);
@@ -870,18 +942,57 @@
     return `重置 ${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
   }
 
+  function fmtModel(raw) {
+    if (!raw) return "Gemini";
+    return String(raw)
+      .replace(/^MODEL_/i, "")
+      .replace(/^PLACEHOLDER_/i, "")
+      .replace(/_/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 20) || "Gemini";
+  }
+
+  function renderSparkline(hist, color) {
+    const svg = document.getElementById("ctxSpark");
+    if (!svg) return;
+    const arr = Array.isArray(hist) ? hist.map(Number).filter(n => !isNaN(n)) : [];
+    if (arr.length < 2) {
+      svg.innerHTML = `<line x1="2" y1="12" x2="66" y2="12" stroke="rgba(255,255,255,0.16)" stroke-width="1.5" stroke-dasharray="2 2"/>`;
+      return;
+    }
+    const min = Math.min(...arr);
+    const max = Math.max(...arr);
+    const span = Math.max(1, max - min);
+    const pts = arr.map((v, i) => {
+      const x = 2 + (i / (arr.length - 1)) * 62;
+      const y = 15 - ((v - min) / span) * 12;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    const lastPt = pts[pts.length - 1].split(",");
+    svg.innerHTML =
+      `<polyline points="${pts.join(" ")}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>` +
+      `<circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.2" fill="${color}"/>`;
+  }
+
   function renderTelemetry() {
     const u5 = Math.max(0, Math.min(100, Math.round(state.fiveHourUsedPct || 0)));
     const r5 = 100 - u5;
     document.getElementById("v5h").textContent = r5 + "%";
     setRing("r5h", r5, u5 >= 80 ? "var(--rose)" : "var(--teal)");
-    document.getElementById("t5h").textContent = fmtCountdown(state.fiveHourResetAtIso, false);
+    const t5El = document.getElementById("t5h");
+    const t5Exp = !!state.fiveHourExpired || (new Date(state.fiveHourResetAtIso).getTime() <= Date.now());
+    t5El.textContent = fmtCountdown(state.fiveHourResetAtIso, false, t5Exp);
+    t5El.classList.toggle("expired-txt", t5Exp);
 
     const uw = Math.max(0, Math.min(100, Math.round(state.weeklyUsedPct || 0)));
     const rw = 100 - uw;
     document.getElementById("vwk").textContent = rw + "%";
     setRing("rwk", rw, uw >= 80 ? "var(--rose)" : "var(--violet)");
-    document.getElementById("twk").textContent = fmtCountdown(state.weeklyResetAtIso, true);
+    const twEl = document.getElementById("twk");
+    const twExp = !!state.weeklyExpired || (new Date(state.weeklyResetAtIso).getTime() <= Date.now());
+    twEl.textContent = fmtCountdown(state.weeklyResetAtIso, true, twExp);
+    twEl.classList.toggle("expired-txt", twExp);
 
     const lim = Number(state.contextLimitTokens || 1000000);
     const used = Number(state.contextEstimatedTokens || 0);
@@ -889,11 +1000,37 @@
     document.getElementById("vctx").textContent = cpct + "%";
     const caStr = (state.cacheHitPct !== undefined && state.cacheHitPct >= 0) ? ` · 缓存${state.cacheHitPct}%` : "";
     document.getElementById("tctx").textContent = fmtTok(used) + "/" + fmtTok(lim) + caStr;
-    setRing("rctx", cpct, cpct >= 75 ? "var(--gold)" : "var(--pink)");
+    const ctxColor = cpct >= 80 ? "var(--rose)" : (cpct >= 60 ? "var(--gold)" : "var(--pink)");
+    setRing("rctx", cpct, ctxColor);
 
-    document.getElementById("in5h").value = u5;
-    document.getElementById("inWk").value = uw;
-    document.getElementById("inLim").value = String(lim);
+    const ctxItem = document.getElementById("ctxItem");
+    ctxItem.classList.toggle("crit-ring", cpct >= 80);
+    ctxItem.classList.toggle("warn-ring", cpct >= 60 && cpct < 80);
+
+    const compactBadge = document.getElementById("compactBadge");
+    if (cpct >= 80) {
+      compactBadge.style.display = "inline-block";
+      compactBadge.className = "live-tag crit";
+      compactBadge.textContent = "建议 /compact!";
+    } else if (cpct >= 60) {
+      compactBadge.style.display = "inline-block";
+      compactBadge.className = "live-tag warn";
+      compactBadge.textContent = "上下文偏高";
+    } else {
+      compactBadge.style.display = "none";
+    }
+
+    document.getElementById("modelPill").textContent = fmtModel(state.activeConversationModel);
+    const delta = Number(state.sessionDeltaTokens || 0);
+    document.getElementById("deltaStat").textContent = delta > 0 ? `本轮 +${fmtTok(delta)}` : (delta < 0 ? `本轮 -${fmtTok(Math.abs(delta))}` : "本轮 +0");
+    const avgC = state.avgCacheHitPct;
+    document.getElementById("avgCacheTxt").textContent = (avgC !== undefined && avgC >= 0) ? `均缓存 ${avgC}%` : "均缓存 —";
+    renderSparkline(state.contextHistory, ctxColor);
+
+    const activeEl = document.activeElement;
+    if (activeEl !== document.getElementById("in5h")) document.getElementById("in5h").value = u5;
+    if (activeEl !== document.getElementById("inWk")) document.getElementById("inWk").value = uw;
+    if (activeEl !== document.getElementById("inLim")) document.getElementById("inLim").value = String(lim);
 
     const runTag = document.getElementById("runTag");
     const isRun = state.activeConversationRunState === "RUN_STATE_RUNNING";
@@ -903,12 +1040,14 @@
     const sel = document.getElementById("convSelect");
     const convs = Array.isArray(state.conversations) ? state.conversations : [];
     const curVal = selectedConvId;
-    sel.innerHTML = `<option value="auto">自动跟随 · ${state.activeConversationTitle || "最新对话"}</option>`;
+    const pinMark = state.activeIsAliasPinned ? "📌 " : "";
+    sel.innerHTML = `<option value="auto">自动跟随 · ${pinMark}${state.activeConversationTitle || "最新对话"}</option>`;
     convs.forEach(c => {
       const opt = document.createElement("option");
       opt.value = c.id;
       const mark = c.runState === "RUN_STATE_RUNNING" ? "● " : "";
-      opt.textContent = `${mark}${c.title} (${fmtTok(c.estimatedTokens)})`;
+      const pMark = c.isAliasPinned ? "📌" : "";
+      opt.textContent = `${mark}${pMark}${c.title} (${fmtTok(c.estimatedTokens)})`;
       sel.appendChild(opt);
     });
     sel.value = curVal;
@@ -916,7 +1055,7 @@
     const titleTag = (state.titleSource === "sidebar_live" || state.titleSource === "annotations_live") ? " · 侧边栏实时" : (state.titleSource === "saved_cache" ? " · 标题缓存" : "");
     const verTag = state.serverVersion ? ` · v${state.serverVersion}` : " · 旧进程待重载";
     document.getElementById("modeFoot").textContent =
-      (state.sourceMode === "agy_cli" ? "官方 agy CLI 自动" : "按对话实时估算") + titleTag + verTag + " · 3s 自动刷新";
+      (state.sourceMode === "agy_cli" ? "官方 agy CLI 自动" : "按对话实时估算") + titleTag + verTag + " · 3s";
   }
 
   window.addEventListener("message", (ev) => {
@@ -952,30 +1091,113 @@
     await callServer("refresh_prism_telemetry", { conversationId: selectedConvId });
   };
 
-  document.getElementById("btnRename").onclick = async () => {
+  // Inline rename bar (sandbox-safe replacement for window.prompt!)
+  const renameBar = document.getElementById("renameBar");
+  const renameInput = document.getElementById("renameInput");
+  document.getElementById("btnRename").onclick = () => {
+    if (!state.activeConversationId) return;
+    renameBar.classList.toggle("open");
+    if (renameBar.classList.contains("open")) {
+      renameInput.value = state.activeConversationTitle || "";
+      renameInput.focus();
+      renameInput.select();
+    }
+  };
+  document.getElementById("btnRenameCancel").onclick = () => renameBar.classList.remove("open");
+  renameInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") document.getElementById("btnRenameSave").click();
+    else if (e.key === "Escape") renameBar.classList.remove("open");
+  });
+  document.getElementById("btnRenameSave").onclick = async () => {
+    const cid = state.activeConversationId;
+    const val = renameInput.value.trim();
+    if (!cid || !val) return;
+    const aliases = {};
+    aliases[cid] = val;
+    state.activeConversationTitle = val;
+    state.activeIsAliasPinned = true;
+    renameBar.classList.remove("open");
+    renderTelemetry();
+    await callServer("save_prism_quota", { customAliases: aliases });
+    bubble.textContent = "已置顶自定义别名 📌";
+  };
+  document.getElementById("btnRenameReset").onclick = async () => {
     const cid = state.activeConversationId;
     if (!cid) return;
-    const cur = state.activeConversationTitle || "";
-    const next = window.prompt("修改下拉框中显示的对话标题：", cur);
-    if (!next || !next.trim()) return;
-    const titles = {};
-    titles[cid] = next.trim();
-    state.activeConversationTitle = next.trim();
+    renameBar.classList.remove("open");
+    state.activeIsAliasPinned = false;
+    if (state.activeConversationSidebarTitle) state.activeConversationTitle = state.activeConversationSidebarTitle;
     renderTelemetry();
-    await callServer("save_prism_quota", { conversationTitles: titles });
+    await callServer("save_prism_quota", { clearCustomAlias: cid });
+    bubble.textContent = "已恢复跟随侧边栏 ✦";
   };
+
+  // One-click copy summary
+  document.getElementById("btnCopy").onclick = async () => {
+    const lim = Number(state.contextLimitTokens || 1000000);
+    const used = Number(state.contextEstimatedTokens || 0);
+    const cpct = Math.round((used / lim) * 100);
+    const r5 = 100 - Math.round(state.fiveHourUsedPct || 0);
+    const rw = 100 - Math.round(state.weeklyUsedPct || 0);
+    const ca = (state.cacheHitPct !== undefined && state.cacheHitPct >= 0) ? ` | 缓存 ${state.cacheHitPct}%` : "";
+    const txt = `Gemini 星宠 | 「${state.activeConversationTitle || "当前对话"}」 ${fmtTok(used)}/${fmtTok(lim)} (${cpct}%)${ca} | 5h剩 ${r5}% | 周剩 ${rw}%`;
+    try {
+      await navigator.clipboard.writeText(txt);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); } catch {}
+      document.body.removeChild(ta);
+    }
+    const b = document.getElementById("btnCopy");
+    b.textContent = "✓";
+    bubble.textContent = "已复制遥测摘要 📋";
+    setTimeout(() => { b.textContent = "📋"; }, 1200);
+  };
+
+  // Quick 5h calibration buttons
+  async function bump5h(val, resetHours) {
+    const next = Math.max(0, Math.min(100, Math.round(val)));
+    state.fiveHourUsedPct = next;
+    document.getElementById("in5h").value = next;
+    const payload = { fiveHourUsedPct: next, selectedConversationId: selectedConvId };
+    if (resetHours !== undefined) {
+      payload.fiveHourResetHours = resetHours;
+      state.fiveHourResetAtIso = new Date(Date.now() + resetHours * 3600 * 1000).toISOString();
+      state.fiveHourExpired = false;
+    }
+    renderTelemetry();
+    await callServer("save_prism_quota", payload);
+  }
+  document.getElementById("btn5hP1").onclick = () => bump5h((state.fiveHourUsedPct || 0) + 1);
+  document.getElementById("btn5hP5").onclick = () => bump5h((state.fiveHourUsedPct || 0) + 5);
+  document.getElementById("btn5hZero").onclick = () => { bump5h(0, 5); bubble.textContent = "5h 额度已清零重置 ✦"; };
 
   document.getElementById("btnSave").onclick = async () => {
     const u5 = Number(document.getElementById("in5h").value || 0);
     const uw = Number(document.getElementById("inWk").value || 0);
     const lim = Number(document.getElementById("inLim").value || 1000000);
+    const r5h = parseFloat(document.getElementById("in5hReset").value);
+    const rwk = parseFloat(document.getElementById("inWkReset").value);
     state.fiveHourUsedPct = u5;
     state.weeklyUsedPct = uw;
     state.contextLimitTokens = lim;
+    const payload = { fiveHourUsedPct: u5, weeklyUsedPct: uw, selectedConversationId: selectedConvId };
+    if (state.activeConversationId) {
+      payload.contextLimitForConv = { conversationId: state.activeConversationId, limitTokens: lim };
+    } else {
+      payload.contextLimitTokens = lim;
+    }
+    if (!isNaN(r5h) && r5h > 0) {
+      payload.fiveHourResetHours = r5h;
+      document.getElementById("in5hReset").value = "";
+    }
+    if (!isNaN(rwk) && rwk > 0) {
+      payload.weeklyResetDays = rwk;
+      document.getElementById("inWkReset").value = "";
+    }
     renderTelemetry();
-    await callServer("save_prism_quota", {
-      fiveHourUsedPct: u5, weeklyUsedPct: uw, contextLimitTokens: lim, selectedConversationId: selectedConvId
-    });
+    await callServer("save_prism_quota", payload);
     bubble.textContent = "已记住新额度啦 ✦";
   };
 

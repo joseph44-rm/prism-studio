@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 
 $PluginRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $UiPath     = Join-Path $PluginRoot "ui\dashboard.html"
-$ServerVersion = "0.5.0"
+$ServerVersion = "0.5.1"
 $script:LastTitleSource = "saved_cache"
 $script:TranscriptCache = @{}
 $script:TokenHistory    = @{}
