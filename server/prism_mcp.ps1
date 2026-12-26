@@ -10,13 +10,14 @@ $ErrorActionPreference = "Stop"
 
 $PluginRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $UiPath     = Join-Path $PluginRoot "ui\dashboard.html"
-$ServerVersion = "0.6.0"
+$ServerVersion = "0.7.0"
 $script:LastTitleSource = "saved_cache"
 $script:TranscriptCache = @{}
 $script:TokenHistory    = @{}
 $script:SessionBaseline = @{}
 $script:AgyCache        = $null
 $script:AgyCacheTtlSec  = 60
+$WallpaperStateFile     = $null
 
 if ([string]::IsNullOrWhiteSpace($DataDir)) {
     $DataDir = Join-Path $env:LOCALAPPDATA "prism-studio"
@@ -25,6 +26,131 @@ if (-not (Test-Path $DataDir)) {
     New-Item -ItemType Directory -Path $DataDir -Force | Out-Null
 }
 $StateFile = Join-Path $DataDir "quota_state.json"
+$WallpaperStateFile = Join-Path $DataDir "wallpaper_state.json"
+
+function Get-WallpaperState {
+    $assetsDir = Join-Path $PluginRoot "assets"
+    $themesDir = Join-Path $PluginRoot "themes"
+    $themeFile = Join-Path $themesDir "custom-wallpaper.json"
+    $res = @{
+        hasCustom = (Test-Path -LiteralPath $themeFile)
+        label     = ""
+        mode      = "dark"
+        fileName  = ""
+        updatedAt = ""
+    }
+    if (Test-Path -LiteralPath $WallpaperStateFile) {
+        try {
+            $raw = [System.IO.File]::ReadAllText($WallpaperStateFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+            foreach ($k in @("label", "mode", "fileName", "updatedAt")) {
+                if ($raw.PSObject.Properties[$k] -and $null -ne $raw.$k) { $res[$k] = [string]$raw.$k }
+            }
+        } catch { }
+    }
+    if (-not $res.hasCustom) { $res.fileName = "" }
+    return $res
+}
+
+function Save-CustomWallpaper($argsObj) {
+    $b64 = if ($argsObj.PSObject.Properties["imageBase64"]) { [string]$argsObj.imageBase64 } else { "" }
+    if ([string]::IsNullOrWhiteSpace($b64)) { throw "Missing imageBase64" }
+    # Strip optional data URL prefix
+    if ($b64 -match '^data:image/[^;]+;base64,(.+)$') { $b64 = $Matches[1] }
+
+    $fmt = if ($argsObj.PSObject.Properties["format"]) { ([string]$argsObj.format).ToLowerInvariant() } else { "webp" }
+    if ($fmt -eq "jpeg") { $fmt = "jpg" }
+    if ($fmt -notin @("webp", "jpg", "png")) { throw "Unsupported image format: $fmt" }
+
+    $bytes = [Convert]::FromBase64String($b64)
+    if ($bytes.Length -eq 0) { throw "Empty image data" }
+    if ($bytes.Length -gt 4194304) { throw "Image exceeds Antigravity 4 MiB limit ($($bytes.Length) bytes)" }
+
+    $label = if ($argsObj.PSObject.Properties["themeLabel"] -and -not [string]::IsNullOrWhiteSpace([string]$argsObj.themeLabel)) {
+        ([string]$argsObj.themeLabel).Trim()
+    } else {
+        "My Wallpaper"
+    }
+    if ($label.Length -gt 32) { $label = $label.Substring(0, 32) }
+    $reserved = @("Default","Default Light","Default Dark","Legacy Light","Legacy Dark","Catppuccin","Everforest","Gruvbox Material","One Light","Solarized Light","Dracula","Monokai","Nord","One Dark Pro","Solarized Dark","Tokyo Night","Vesper")
+    if ($reserved -contains $label) { $label = "$label Wallpaper" }
+
+    $mode = if ($argsObj.PSObject.Properties["mode"] -and ([string]$argsObj.mode).ToLowerInvariant() -eq "light") { "light" } else { "dark" }
+
+    $assetsDir = Join-Path $PluginRoot "assets"
+    $themesDir = Join-Path $PluginRoot "themes"
+    if (-not (Test-Path -LiteralPath $assetsDir)) { New-Item -ItemType Directory -Path $assetsDir -Force | Out-Null }
+    if (-not (Test-Path -LiteralPath $themesDir)) { New-Item -ItemType Directory -Path $themesDir -Force | Out-Null }
+
+    # Clean up previous custom-wallpaper.* images
+    Get-ChildItem -LiteralPath $assetsDir -Filter "custom-wallpaper.*" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+
+    $fileName = "custom-wallpaper.$fmt"
+    $imgPath  = Join-Path $assetsDir $fileName
+    [System.IO.File]::WriteAllBytes($imgPath, $bytes)
+
+    # Default harmonious palette (overridable by image-sampled palette)
+    $pal = if ($mode -eq "light") {
+        @{
+            background = "#EAF1F3"; foreground = "#172A32"; primary = "#2F7F8A"; primaryForeground = "#FFFFFF"; codeForeground = "#215C65"
+            sidebar = "#E0EAED"; card = "#F4F8F9"; homeGlow = "#2F7F8A24"; border = "#172A321F"; cardBorder = "#2F7F8A2A"
+            sidebarStrong = "#D6E3E7"; cardStrong = "#FFFFFF"; borderStrong = "#172A3236"; cardBorderStrong = "#2F7F8A44"
+            link = "#1E6C78"; success = "#1B7F5C"; warning = "#9A6700"; error = "#C0394B"
+        }
+    } else {
+        @{
+            background = "#14262E"; foreground = "#F0F6F8"; primary = "#69BAC2"; primaryForeground = "#0B1E24"; codeForeground = "#F5E4C3"
+            sidebar = "#0F1E25"; card = "#19303A"; homeGlow = "#7DD3D82E"; border = "#A8DCE022"; cardBorder = "#F5E4C328"
+            sidebarStrong = "#0B161B"; cardStrong = "#1F3B47"; borderStrong = "#A8DCE03A"; cardBorderStrong = "#F5E4C344"
+            link = "#A5E4E8"; success = "#7DD9B4"; warning = "#F3CF8A"; error = "#F29CA3"
+        }
+    }
+    if ($argsObj.PSObject.Properties["palette"] -and $null -ne $argsObj.palette) {
+        foreach ($pk in @("background","foreground","primary","primaryForeground","codeForeground","sidebar","card","link")) {
+            if ($argsObj.palette.PSObject.Properties[$pk]) {
+                $v = [string]$argsObj.palette.$pk
+                if ($v -match '^#[0-9a-fA-F]{6}$') { $pal[$pk] = $v }
+            }
+        }
+    }
+
+    $themeObj = [ordered]@{
+        id    = "custom-wallpaper"
+        label = $label
+        mode  = $mode
+        seeds = $pal
+        wallpapers = [ordered]@{
+            home = [ordered]@{ src = "assets/$fileName"; rendering = "auto"; opacity = 0.96 }
+            chat = [ordered]@{ src = "assets/$fileName"; rendering = "auto"; opacity = 0.92 }
+        }
+    }
+    $themeJson = $themeObj | ConvertTo-Json -Depth 6
+    $themePath = Join-Path $themesDir "custom-wallpaper.json"
+    [System.IO.File]::WriteAllText($themePath, $themeJson, (New-Object System.Text.UTF8Encoding($false)))
+
+    $wState = @{
+        hasCustom = $true
+        label     = $label
+        mode      = $mode
+        fileName  = $fileName
+        bytes     = $bytes.Length
+        updatedAt = (Get-Date).ToUniversalTime().ToString("o")
+    }
+    [System.IO.File]::WriteAllText($WallpaperStateFile, ($wState | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+    return $wState
+}
+
+function Clear-CustomWallpaper {
+    $assetsDir = Join-Path $PluginRoot "assets"
+    $themesDir = Join-Path $PluginRoot "themes"
+    $themeFile = Join-Path $themesDir "custom-wallpaper.json"
+    if (Test-Path -LiteralPath $themeFile) { Remove-Item -LiteralPath $themeFile -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $assetsDir) {
+        Get-ChildItem -LiteralPath $assetsDir -Filter "custom-wallpaper.*" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+    $wState = @{ hasCustom = $false; label = ""; mode = "dark"; fileName = ""; updatedAt = (Get-Date).ToUniversalTime().ToString("o") }
+    [System.IO.File]::WriteAllText($WallpaperStateFile, ($wState | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+    return $wState
+}
 
 function Get-DefaultState {
     return @{
@@ -545,6 +671,7 @@ function Build-Telemetry([string]$requestedConvId = "", [bool]$forceAgy = $false
     }
     $st["serverVersion"] = $ServerVersion
     $st["titleSource"] = $script:LastTitleSource
+    $st["wallpaperState"] = Get-WallpaperState
     return $st
 }
 
@@ -633,8 +760,8 @@ while ($true) {
                         tools = @(
                             @{
                                 name = "open_prism_dashboard"
-                                description = "Open Gemini 星宠 side-pane / full view with draggable pixel cat mascot, hover quota HUD, and live per-conversation context switching."
-                                inputSchema = @{ type = "object"; properties = @{ conversationId = @{ type = "string" }; conversationTitles = @{ type = "object" } } }
+                                description = "Open Gemini 星宠 & 壁纸工坊 side-pane / full view with draggable pixel cat mascot, live quota HUD, and custom top-to-bottom fade wallpaper studio."
+                                inputSchema = @{ type = "object"; properties = @{ conversationId = @{ type = "string" }; conversationTitles = @{ type = "object" }; tab = @{ type = "string" } } }
                                 _meta = @{
                                     ui = @{ resourceUri = "ui://prism/dashboard.html" }
                                     "com.google.antigravity/ui" = @{
@@ -678,6 +805,28 @@ while ($true) {
                                         clearCustomAlias       = @{ type = "string" }
                                     }
                                 }
+                                _meta = @{ ui = @{ visibility = @("app", "model") } }
+                            }
+                            @{
+                                name = "save_custom_wallpaper"
+                                description = "Save a processed wallpaper image (with default top-to-bottom fade/blur) and register it as an Antigravity desktop theme preset."
+                                inputSchema = @{
+                                    type = "object"
+                                    properties = @{
+                                        imageBase64 = @{ type = "string" }
+                                        format      = @{ type = "string" }
+                                        themeLabel  = @{ type = "string" }
+                                        mode        = @{ type = "string" }
+                                        palette     = @{ type = "object" }
+                                    }
+                                    required = @("imageBase64")
+                                }
+                                _meta = @{ ui = @{ visibility = @("app", "model") } }
+                            }
+                            @{
+                                name = "clear_custom_wallpaper"
+                                description = "Remove the custom uploaded wallpaper theme and revert to built-in presets."
+                                inputSchema = @{ type = "object"; properties = @{} }
                                 _meta = @{ ui = @{ visibility = @("app", "model") } }
                             }
                         )
@@ -758,6 +907,26 @@ while ($true) {
                     Write-Rpc @{
                         jsonrpc = "2.0"; id = $id
                         result  = @{ content = @(@{ type = "text"; text = "Saved Gemini Starlight telemetry settings." }); structuredContent = $tele }
+                    }
+                } elseif ($tname -eq "save_custom_wallpaper") {
+                    $ws = Save-CustomWallpaper $toolArgs
+                    $tele = Build-Telemetry
+                    Write-Rpc @{
+                        jsonrpc = "2.0"; id = $id
+                        result  = @{
+                            content = @(@{ type = "text"; text = "已保存桌面壁纸主题「$($ws.label)」，请在 Settings → Appearance → Preset 或插件页点击 Apply 启用。" })
+                            structuredContent = $tele
+                        }
+                    }
+                } elseif ($tname -eq "clear_custom_wallpaper") {
+                    $null = Clear-CustomWallpaper
+                    $tele = Build-Telemetry
+                    Write-Rpc @{
+                        jsonrpc = "2.0"; id = $id
+                        result  = @{
+                            content = @(@{ type = "text"; text = "已移除自定义壁纸主题。" })
+                            structuredContent = $tele
+                        }
                     }
                 } else {
                     Write-Rpc @{ jsonrpc = "2.0"; id = $id; error = @{ code = -32601; message = "Unknown tool: $tname" } }

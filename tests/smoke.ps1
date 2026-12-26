@@ -110,7 +110,7 @@ try {
 
         $manifestVer = ([System.IO.File]::ReadAllText($PluginJson, [System.Text.Encoding]::UTF8) | ConvertFrom-Json).version
         Assert-True ($r1.result.serverInfo.version -eq $manifestVer) "serverInfo.version matches plugin.json ($($r1.result.serverInfo.version) == $manifestVer)"
-        Assert-True (@($r2.result.tools).Count -eq 4) "tools/list returns 4 tools"
+        Assert-True (@($r2.result.tools).Count -eq 6) "tools/list returns 6 tools"
         Assert-True (@($r3.result.resources).Count -eq 2) "resources/list returns 2 resources"
         Assert-True ($r5.result.contents[0].text.Contains('<body data-mode="inline">')) "pet-inline.html injects inline mode"
         Assert-True ($r6.result.structuredContent.customAliases.'test-conv-id' -eq '置顶别名') "save_prism_quota persists customAliases"
@@ -124,6 +124,39 @@ try {
     $env:ANTIGRAVITY_LS_ADDRESS = $oldAddr
     $env:ANTIGRAVITY_CSRF_TOKEN = $oldCsrf
     if (Test-Path $tmpDir) { Remove-Item -Recurse -Force $tmpDir -ErrorAction SilentlyContinue }
+}
+
+# 7. Verify Almond Blossom preset asset size (< 4 MiB)
+$abImg = Join-Path $PluginRoot "assets\wallpaper-almond-blossom.jpg"
+Assert-True (Test-Path -LiteralPath $abImg) "assets/wallpaper-almond-blossom.jpg exists"
+if (Test-Path -LiteralPath $abImg) {
+    $sz = (Get-Item -LiteralPath $abImg).Length
+    Assert-True ($sz -gt 1024 -and $sz -le 4194304) "Almond Blossom wallpaper size within 4 MiB ($sz bytes)"
+}
+
+# 8. Test save_custom_wallpaper & clear_custom_wallpaper round-trip (cleans up automatically)
+$tmpDir2 = Join-Path $env:TEMP ("prism-wp-" + [guid]::NewGuid().ToString("N").Substring(0,8))
+$tinyPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+try {
+    $wpReqs = @(
+        ('{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"save_custom_wallpaper","arguments":{"imageBase64":"' + $tinyPng + '","format":"png","themeLabel":"Smoke Test WP","mode":"dark"}}}'),
+        '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"clear_custom_wallpaper","arguments":{}}}'
+    ) -join "`n"
+    $wpOut = $wpReqs | & powershell -NoProfile -ExecutionPolicy Bypass -File $ServerPath "--data-dir=$tmpDir2" 2>&1
+    $wpLines = @($wpOut | ForEach-Object { [string]$_ } | Where-Object { $_.Trim().StartsWith('{') })
+    Assert-True ($wpLines.Count -eq 2) "Wallpaper round-trip returned 2 responses"
+    if ($wpLines.Count -eq 2) {
+        $w1 = $wpLines[0] | ConvertFrom-Json
+        $w2 = $wpLines[1] | ConvertFrom-Json
+        Assert-True ($w1.result.structuredContent.wallpaperState.hasCustom -eq $true) "save_custom_wallpaper creates custom theme"
+        Assert-True ($w1.result.structuredContent.wallpaperState.label -eq "Smoke Test WP") "save_custom_wallpaper stores label"
+        Assert-True ($w2.result.structuredContent.wallpaperState.hasCustom -eq $false) "clear_custom_wallpaper removes custom theme"
+    }
+} finally {
+    $customTheme = Join-Path $PluginRoot "themes\custom-wallpaper.json"
+    if (Test-Path -LiteralPath $customTheme) { Remove-Item -LiteralPath $customTheme -Force -ErrorAction SilentlyContinue }
+    Get-ChildItem (Join-Path $PluginRoot "assets") -Filter "custom-wallpaper.*" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    if (Test-Path $tmpDir2) { Remove-Item -Recurse -Force $tmpDir2 -ErrorAction SilentlyContinue }
 }
 
 if ($failures.Count -gt 0) {

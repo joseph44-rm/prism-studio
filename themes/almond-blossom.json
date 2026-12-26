@@ -1,0 +1,57 @@
+{
+  "id": "almond-blossom",
+  "label": "Almond Blossom",
+  "mode": "dark",
+  "seeds": {
+    "background": "#152B34",
+    "foreground": "#F0F6F7",
+    "primary": "#69BAC2",
+    "primaryForeground": "#0B1F26",
+    "codeForeground": "#F5E4C3",
+    "sidebar": "#10222A",
+    "card": "#1A3540",
+    "homeGlow": "#7DD3D830",
+    "border": "#A8DCE022",
+    "cardBorder": "#F5E4C328",
+    "sidebarStrong": "#0C1A20",
+    "cardStrong": "#1F3F4C",
+    "borderStrong": "#A8DCE03A",
+    "cardBorderStrong": "#F5E4C344",
+    "link": "#A5E4E8",
+    "success": "#7DD9B4",
+    "warning": "#F3CF8A",
+    "error": "#F29CA3"
+  },
+  "syntax": {
+    "comment": "#8FB2B9",
+    "punctuation": "#BFD6DA",
+    "property": "#A5E4E8",
+    "deleted": "#F29CA3",
+    "inserted": "#7DD9B4",
+    "tag": "#91D6DC",
+    "constant": "#F5E4C3",
+    "number": "#F3CF8A",
+    "string": "#B8E6C9",
+    "attrName": "#CFEAF0",
+    "builtin": "#8ECDE8",
+    "operator": "#DCECEF",
+    "variable": "#F0F6F7",
+    "attrValue": "#B8E6C9",
+    "keyword": "#8CD6DD",
+    "function": "#F5E4C3",
+    "className": "#A5E4E8",
+    "regex": "#F3C39C"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/wallpaper-almond-blossom.jpg",
+      "rendering": "auto",
+      "opacity": 0.92
+    },
+    "chat": {
+      "src": "assets/wallpaper-almond-blossom.jpg",
+      "rendering": "auto",
+      "opacity": 0.68
+    }
+  }
+}
