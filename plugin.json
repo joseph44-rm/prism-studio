@@ -2,7 +2,7 @@
   "name": "prism-studio",
   "displayName": "Prism Studio",
   "description": "5 animated optical & starlight UI themes plus an interactive Gemini Starlight pixel cat mascot with hover quota/context HUD and per-conversation switching.",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "logo": "assets/logo.svg",
   "author": {
     "name": "joseph44-rm",

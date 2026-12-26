@@ -315,6 +315,24 @@
   @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.12); } }
   @keyframes kickL { from { transform: translateY(0px); } to { transform: translateY(-1px); } }
   @keyframes kickR { from { transform: translateY(-1px); } to { transform: translateY(0px); } }
+  .particle {
+    position: absolute; z-index: 9; pointer-events: none;
+    font-size: 11px; font-weight: 900; will-change: transform, opacity;
+    animation: burstFloat 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes burstFloat {
+    0% { opacity: 1; transform: translate(0, 0) scale(0.7); }
+    100% { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, -44px)) scale(1.25); }
+  }
+  .zzz-float {
+    position: absolute; top: -10px; right: 2px; font-size: 9px; font-weight: 800;
+    color: var(--gold); pointer-events: none; opacity: 0.85;
+    animation: zzzDrift 2.2s ease-in-out infinite;
+  }
+  @keyframes zzzDrift {
+    0%, 100% { transform: translate(0, 0); opacity: 0.3; }
+    50% { transform: translate(5px, -8px); opacity: 1; }
+  }
 
   /* Simulated Bottom Input / Horizon Ledge inside Arena */
   .ledge {
@@ -372,9 +390,13 @@
         <span>可拖拽跌落 · 悬停看用量 · 互动时自动隐藏</span>
       </div>
       <div class="top-btns">
-        <button class="pill-btn active" data-pose="peek">暗中观察</button>
+        <button class="pill-btn active" id="btnAutoMood" title="根据实时对话状态自动切换表情">自动</button>
+        <button class="pill-btn" data-pose="peek">暗中观察</button>
+        <button class="pill-btn" data-pose="work">敲代码</button>
         <button class="pill-btn" data-pose="cheer">&gt;w&lt; 元气</button>
         <button class="pill-btn" data-pose="nap">打盹</button>
+        <button class="pill-btn" id="btnSkin" title="切换星宠配色（适配5套主题）">🎨 星光</button>
+        <button class="pill-btn" id="btnSound" title="切换 8-bit 互动音效（默认静音）">🔇</button>
         <button class="pill-btn" id="btnPin">📌 常驻用量</button>
       </div>
     </div>
@@ -517,11 +539,77 @@
     conversations: []
   };
 
+  const THEME_SKINS = [
+    { key: "starlight", label: "星光", H:"#9B7BFF", L:"#C4B5FD", D:"#6D4AFF", E:"#F9A8D4", G:"#FBBF24", M:"#F43F8C", A:"#F59E0B", V:"#8B5CF6", aura:"rgba(168, 85, 247, 0.36)" },
+    { key: "aurora",    label: "极光", H:"#2DD4BF", L:"#99F6E4", D:"#0F766E", E:"#818CF8", G:"#38BDF8", M:"#2DD4BF", A:"#6366F1", V:"#0D9488", aura:"rgba(45, 212, 191, 0.36)" },
+    { key: "ember",     label: "熔金", H:"#FB7185", L:"#FECDD3", D:"#BE123C", E:"#FBBF24", G:"#FDE047", M:"#F43F5E", A:"#F59E0B", V:"#E11D48", aura:"rgba(244, 63, 94, 0.36)" },
+    { key: "sakura",    label: "樱岚", H:"#F472B6", L:"#FBCFE8", D:"#DB2777", E:"#C084FC", G:"#FDE047", M:"#EC4899", A:"#A855F7", V:"#BE185D", aura:"rgba(236, 72, 153, 0.34)" },
+    { key: "glacier",   label: "冰川", H:"#38BDF8", L:"#BAE6FD", D:"#0284C7", E:"#5EEAD4", G:"#E0F2FE", M:"#0EA5E9", A:"#14B8A6", V:"#0369A1", aura:"rgba(14, 165, 233, 0.36)" }
+  ];
+  let skinIdx = 0;
+  try {
+    const savedSkin = Number(localStorage.getItem("prism_pet_skin") || 0);
+    if (!isNaN(savedSkin) && savedSkin >= 0 && savedSkin < THEME_SKINS.length) skinIdx = savedSkin;
+  } catch {}
+  let autoMood = true;
+  let soundOn = false;
+  let faceDir = 1;
+  let lastAutoMoodKey = "";
+  let audioCtx = null;
+
   const PAL = {
     O:"#2D1B4E", H:"#9B7BFF", L:"#C4B5FD", D:"#6D4AFF",
     E:"#F9A8D4", S:"#FFF1E8", B:"#FDA4AF", G:"#FBBF24",
-    W:"#FFFFFF", M:"#F43F8C", A:"#F59E0B", N:"#1E1B4B", V:"#8B5CF6", K:"#B95D7A"
+    W:"#FFFFFF", M:"#F43F8C", A:"#F59E0B", N:"#1E1B4B", V:"#8B5CF6", K:"#B95D7A", T:"#38BDF8"
   };
+
+  function applySkin(idx) {
+    skinIdx = (idx + THEME_SKINS.length) % THEME_SKINS.length;
+    const sk = THEME_SKINS[skinIdx];
+    PAL.H = sk.H; PAL.L = sk.L; PAL.D = sk.D; PAL.E = sk.E;
+    PAL.G = sk.G; PAL.M = sk.M; PAL.A = sk.A; PAL.V = sk.V;
+    const b = document.getElementById("btnSkin");
+    if (b) b.textContent = "🎨 " + sk.label;
+    const svg = document.getElementById("petSvg");
+    if (svg) svg.style.filter = `drop-shadow(0 6px 14px ${sk.aura})`;
+    try { localStorage.setItem("prism_pet_skin", String(skinIdx)); } catch {}
+    drawPixelPet(currentPose);
+  }
+
+  function playBeep(kind) {
+    if (!soundOn) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      if (kind === "meow") {
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+        osc.frequency.exponentialRampToValueAtTime(600, now + 0.18);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now); osc.stop(now + 0.23);
+      } else if (kind === "drop") {
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.12);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.start(now); osc.stop(now + 0.16);
+      } else {
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(660, now + 0.07);
+        gain.gain.setValueAtTime(0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.start(now); osc.stop(now + 0.1);
+      }
+    } catch {}
+  }
 
   const POSE_PEEK = [
     ".......OO................OO.........",
@@ -640,9 +728,56 @@
     "....OOOO.OOOOOOOOOOOOOO.OOOO........"
   ];
 
+  // Pose 6: "专注敲代码" (LIVE running state!)
+  const POSE_WORK = [
+    ".......OO................OO.........",
+    "......OLLO..............OLLO........",
+    ".....OLHHEO.....OH.....OEHHLO.......",
+    ".....OLHHEEO..OOHHOO..OEEHHLO.......",
+    "....OLHHHHHHOOHHHHHHOOHHHHHHLO......",
+    "...OOHLLLLHHHHHHHHHHHHHGGLLLHHOO....",
+    "..OLHHLHHHHHHHHHHHHHHHHGGGGGGHHLO...",
+    "..OLHHHDHHHHHHLLHHHHHHHHGGGGDHHLO...",
+    "..OLHHDHHSSSHHHHSSSHHHHHGDDDHHHLO...",
+    "..OHHHDHSSSSSHHSSSSSSSHHHHHHHHHHO...",
+    "..OHHHSSOOOSSSSHSSSOOOSSSHHHHHHHO...",
+    "..OHHHSSWMOSSSSSSSOAAWSSSHHHHHHHO...",
+    "..OHHHSSMMOSSSSSSSOAAASSSHHHHHHHO...",
+    "..OHHHSSBBSSSKSSKSSSBSSSSHHHHHHHO...",
+    "...OHHHSSSSSSSKKSSSSSSSSSHHHHHHO....",
+    "...ODDDHHNNVVGGGGGGVVNNHHDDDDDO.....",
+    "..OOWWWWWWWWWWWWWWWWWWWWWWWWWOO.....",
+    "..OOWTTTTTTTTTTTTTTTTTTTTTTTTWO.....",
+    "...OOWWWWWWWWWWGGWWWWWWWWWWWOO......",
+    "....OOOOOOOOOOOOOOOOOOOOOOOOO......."
+  ];
+
+  // Pose 7: "汗颜提醒 /compact" (context >= 75%)
+  const POSE_SWEAT = [
+    ".......OO................OO...TT....",
+    "......OLLO..............OLLO.TTTT...",
+    ".....OLHHEO.....OH.....OEHHLO.TT....",
+    ".....OLHHEEO..OOHHOO..OEEHHLO.......",
+    "....OLHHHHHHOOHHHHHHOOHHHHHHLO......",
+    "...OOHLLLLHHHHHHHHHHHHHGGLLLHHOO....",
+    "..OLHHLHHHHHHHHHHHHHHHHGGGGGGHHLO...",
+    "..OLHHHDHHHHHHLLHHHHHHHHGGGGDHHLO...",
+    "..OLHHDHHSSSHHHHSSSHHHHHGDDDHHHLO...",
+    "..OHHHDHSSSSSHHSSSSSSSHHHHHHHHHHO...",
+    "..OHHHSSOOOSSSSHSSSOOOSSSHHHHHHHO...",
+    "..OHHHSSSWMSSSSSSSSAASSSSHHHHHHHO...",
+    "..OHHHSSBBSSSSSOOSSSSBBSSHHHHHHHO...",
+    "...OHHHSSSSSSSSSSSSSSSSSSHHHHHO.....",
+    "...ODDDHHNNVVGGGGGGVVNNHHDDDDDO.....",
+    "....OOOHHNNVVGGGGGGVVNNHHOOOOO......",
+    ".....OSSSOONNNNNNNNNNOOSSSO.........",
+    ".....OWWWOONVVVVVVVVNOOWWWO.........",
+    "......OOO..OOOOOOOOOO..OOO.........."
+  ];
+
   function drawPixelPet(pose) {
     const svg = document.getElementById("petSvg");
-    const map = { peek: POSE_PEEK, cheer: POSE_CHEER, nap: POSE_NAP, grab: POSE_GRAB, dizzy: POSE_DIZZY };
+    const map = { peek: POSE_PEEK, work: POSE_WORK, cheer: POSE_CHEER, nap: POSE_NAP, grab: POSE_GRAB, dizzy: POSE_DIZZY, sweat: POSE_SWEAT };
     const rows = map[pose] || POSE_PEEK;
     const yOff = 28 - rows.length;
     let body = `<g class="pet-bob">`;
@@ -654,7 +789,7 @@
         const fill = PAL[ch];
         if (!fill) continue;
         let cls = "";
-        if ((pose === "peek" || pose === "cheer") && (ch === "M" || ch === "A")) cls = ' class="eye-blink"';
+        if ((pose === "peek" || pose === "cheer" || pose === "work") && (ch === "M" || ch === "A")) cls = ' class="eye-blink"';
         if (pose === "grab" && y >= 20) cls = (x < 18) ? ' class="kick-l"' : ' class="kick-r"';
         body += `<rect x="${x}" y="${y + yOff}" width="1" height="1" fill="${fill}"${cls}/>`;
       }
@@ -663,15 +798,37 @@
     svg.innerHTML = body;
   }
 
+  function spawnParticles(chars, colors, count) {
+    const b = getBounds();
+    const cx = phy.x + (actor.offsetWidth || 110) / 2;
+    const cy = phy.y + 38;
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement("span");
+      el.className = "particle";
+      el.textContent = chars[i % chars.length];
+      el.style.color = colors[i % colors.length];
+      el.style.left = Math.max(b.minX, Math.min(b.maxX + 80, cx + (Math.random() - 0.5) * 32)) + "px";
+      el.style.top = Math.max(18, cy + (Math.random() - 0.5) * 16) + "px";
+      const dx = (Math.random() - 0.5) * 90;
+      const dy = -28 - Math.random() * 42;
+      el.style.setProperty("--dx", dx.toFixed(0) + "px");
+      el.style.setProperty("--dy", dy.toFixed(0) + "px");
+      arena.appendChild(el);
+      setTimeout(() => el.remove(), 900);
+    }
+  }
+
   const arena = document.getElementById("arena");
   const actor = document.getElementById("actor");
   const petSvg = document.getElementById("petSvg");
   const bubble = document.getElementById("bubble");
 
   const BUBBLES = {
-    peek:  ["暗中观察 ✦", "写代码辛苦啦 ✦", "悬停看用量，拎我丢着玩～"],
-    cheer: [">w< 元气满满！", "异色瞳星光能量 MAX!", "拖我起来飞高高～"],
+    peek:  ["暗中观察 ✦", "写代码辛苦啦 ✦", "双击我试试看～"],
+    work:  ["全力思考中 ✦", "键盘冒火星啦！", "正在帮你冲刺代码中…"],
+    cheer: [">w< 元气满满！", "异色瞳星光能量 MAX!", "缓存命中超香 ✨"],
     nap:   ["Zzz... 省电待机中", "呼呼... 别突然拎我呀"],
+    sweat: ["上下文快满啦，试试 /compact!", "记忆袋子好重… 整理一下吧！"],
     grab:  ["呀！被拎起来了 >_<", "放我下去～ 晃晕啦！", "高空飞行中！"],
     dizzy: ["啪叽！撞到星光栏啦 @ @", "呜… 摔出小星星了 ✦", "稳住稳住 >w<"]
   };
@@ -702,7 +859,7 @@
 
   function applyTransform(tiltDeg, sx, sy) {
     const tilt = tiltDeg || 0;
-    const scaleX = sx || 1;
+    const scaleX = (sx || 1) * faceDir;
     const scaleY = sy || 1;
     actor.style.transform = `translate3d(${phy.x.toFixed(1)}px, ${phy.y.toFixed(1)}px, 0)`;
     petSvg.style.transform = `rotate(${tilt.toFixed(1)}deg) scale(${scaleX}, ${scaleY})`;
@@ -757,6 +914,8 @@
 
         if (impact > 220) {
           // Squash & Dizzy landing!
+          playBeep("drop");
+          spawnParticles(["✦", "⋆", "✧"], [PAL.G, PAL.E, PAL.L], 5);
           drawPixelPet("dizzy");
           setBubble("dizzy");
           applyTransform(0, 1.20, 0.78);
@@ -831,8 +990,12 @@
 
     if (movedDist < 6) {
       // Gentle poke / click! Cycle pose + mini hop + hide HUD briefly
-      const order = ["peek", "cheer", "nap"];
+      playBeep("boop");
+      const order = ["peek", "work", "cheer", "nap"];
       const next = order[(order.indexOf(currentPose) + 1) % order.length];
+      autoMood = false;
+      const autoBtn = document.getElementById("btnAutoMood");
+      if (autoBtn) autoBtn.classList.remove("active");
       setPose(next, true);
       setInteracting(true, 900);
       return;
@@ -878,12 +1041,98 @@
     }
   }
 
+  actor.addEventListener("dblclick", (e) => {
+    e.preventDefault();
+    playBeep("meow");
+    spawnParticles(["♥", "✦", "⋆", "✧"], [PAL.E, PAL.G, PAL.H, PAL.M], 8);
+    bubble.textContent = "喵呜～ 收到你的摸头啦 ♥";
+    applyTransform(0, 1.14, 0.88);
+    setTimeout(() => applyTransform(0, 0.94, 1.10), 90);
+    setTimeout(() => applyTransform(0, 1, 1), 190);
+  });
+
+  function updateAutoMood() {
+    if (!autoMood || phy.dragging || phy.falling) return;
+    const lim = Number(state.contextLimitTokens || 1000000);
+    const used = Number(state.contextEstimatedTokens || 0);
+    const cpct = (used / lim) * 100;
+    const isRun = state.activeConversationRunState === "RUN_STATE_RUNNING";
+    const age = Number(state.activeAgeSeconds || 0);
+    const ca = Number(state.cacheHitPct ?? -1);
+    let target = "peek";
+    if (isRun) target = "work";
+    else if (cpct >= 75) target = "sweat";
+    else if (ca >= 90 && age < 180) target = "cheer";
+    else if (age >= 45) target = "nap";
+    if (target !== lastAutoMoodKey) {
+      lastAutoMoodKey = target;
+      setPose(target, false);
+      if (target === "cheer") spawnParticles(["✦", "✧"], [PAL.G, PAL.E], 3);
+    }
+  }
+
+  document.getElementById("btnAutoMood").onclick = () => {
+    autoMood = !autoMood;
+    document.getElementById("btnAutoMood").classList.toggle("active", autoMood);
+    if (autoMood) {
+      lastAutoMoodKey = "";
+      updateAutoMood();
+    }
+  };
+
   document.querySelectorAll("[data-pose]").forEach(btn => {
     btn.onclick = () => {
+      autoMood = false;
+      document.getElementById("btnAutoMood").classList.remove("active");
       setInteracting(true, 700);
+      playBeep("boop");
       setPose(btn.getAttribute("data-pose"), true);
     };
   });
+
+  document.getElementById("btnSkin").onclick = () => {
+    applySkin(skinIdx + 1);
+    playBeep("boop");
+    spawnParticles(["✦", "✧"], [PAL.H, PAL.E], 4);
+  };
+
+  document.getElementById("btnSound").onclick = () => {
+    soundOn = !soundOn;
+    document.getElementById("btnSound").textContent = soundOn ? "🔊" : "🔇";
+    if (soundOn) playBeep("meow");
+  };
+
+  // Autonomous strolling along the starlight ledge when idle
+  setInterval(() => {
+    if (!phy.initialized || phy.dragging || phy.falling) return;
+    if (arena.classList.contains("show-hud") || arena.classList.contains("pinned")) return;
+    if (currentPose === "nap" || currentPose === "dizzy") return;
+    const b = getBounds();
+    const span = b.maxX - b.minX;
+    if (span < 40) return;
+    const targetX = Math.max(b.minX, Math.min(b.maxX, phy.x + (Math.random() - 0.5) * Math.min(180, span)));
+    const dist = targetX - phy.x;
+    if (Math.abs(dist) < 12) return;
+    faceDir = dist < 0 ? -1 : 1;
+    const steps = 18;
+    let stepIdx = 0;
+    const startX = phy.x;
+    const walkTimer = setInterval(() => {
+      if (phy.dragging || phy.falling || stepIdx >= steps) {
+        clearInterval(walkTimer);
+        faceDir = 1;
+        applyTransform(0, 1, 1);
+        return;
+      }
+      stepIdx++;
+      const t = stepIdx / steps;
+      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      phy.x = startX + dist * ease;
+      const hop = Math.sin(t * Math.PI * 3) * 1.4;
+      phy.y = b.floorY - Math.abs(hop);
+      applyTransform(0, 1, 1);
+    }, 32);
+  }, 8500);
 
   const btnPin = document.getElementById("btnPin");
   btnPin.onclick = () => {
@@ -1056,6 +1305,7 @@
     const verTag = state.serverVersion ? ` · v${state.serverVersion}` : " · 旧进程待重载";
     document.getElementById("modeFoot").textContent =
       (state.sourceMode === "agy_cli" ? "官方 agy CLI 自动" : "按对话实时估算") + titleTag + verTag + " · 3s";
+    updateAutoMood();
   }
 
   window.addEventListener("message", (ev) => {
@@ -1214,6 +1464,7 @@
     }).observe(document.body);
   }
 
+  applySkin(skinIdx);
   setPose("peek", false);
   requestAnimationFrame(resetToFloorCenter);
   renderTelemetry();

@@ -47,6 +47,11 @@ Assert-True (-not $html.Contains('window.prompt(')) "dashboard.html does not use
 Assert-True ($html.Contains('id="ctxSpark"')) "dashboard.html contains ctxSpark sparkline"
 Assert-True ($html.Contains('id="btnCopy"')) "dashboard.html contains btnCopy"
 Assert-True ($html.Contains('id="compactBadge"')) "dashboard.html contains compactBadge"
+Assert-True ($html.Contains('id="btnAutoMood"')) "dashboard.html contains btnAutoMood"
+Assert-True ($html.Contains('id="btnSkin"')) "dashboard.html contains btnSkin"
+Assert-True ($html.Contains('id="btnSound"')) "dashboard.html contains btnSound"
+Assert-True ($html.Contains('POSE_WORK')) "dashboard.html contains POSE_WORK"
+Assert-True ($html.Contains('POSE_SWEAT')) "dashboard.html contains POSE_SWEAT"
 
 # 5. Unit test Unescape-PbtxtString
 $src = [System.IO.File]::ReadAllText($ServerPath, [System.Text.Encoding]::UTF8)
