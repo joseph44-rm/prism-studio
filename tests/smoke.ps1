@@ -52,6 +52,9 @@ Assert-True ($html.Contains('id="btnSkin"')) "dashboard.html contains btnSkin"
 Assert-True ($html.Contains('id="btnSound"')) "dashboard.html contains btnSound"
 Assert-True ($html.Contains('POSE_WORK')) "dashboard.html contains POSE_WORK"
 Assert-True ($html.Contains('POSE_SWEAT')) "dashboard.html contains POSE_SWEAT"
+Assert-True ($html.Contains('id="wpPanel"')) "dashboard.html contains minimal wpPanel Wallpaper Studio"
+Assert-True ($html.Contains('id="wpPreviewCanvas"')) "dashboard.html contains live wpPreviewCanvas"
+Assert-True ($html.Contains('id="wpApplyBtn"')) "dashboard.html contains wpApplyBtn"
 
 # 5. Unit test Unescape-PbtxtString
 $src = [System.IO.File]::ReadAllText($ServerPath, [System.Text.Encoding]::UTF8)
