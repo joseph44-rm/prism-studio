@@ -63,6 +63,16 @@ if ($src -match '(?s)(function Unescape-PbtxtString.*?\n\})') {
     Assert-True $false "Unescape-PbtxtString function found"
 }
 
+# 5b. Unit test Parse-AgyUsagePayload with real agy usage --json shape
+if ($src -match '(?s)(function Parse-AgyUsagePayload.*?\n\})') {
+    Invoke-Expression $Matches[1]
+    $mockJson = '{"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.84,"reset_time":"2026-12-29T13:26:03Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.82,"reset_time":"2026-12-26T12:36:02Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":1},{"id":"3p-5h","window":"5h","remaining_fraction":1}]}]}}}' | ConvertFrom-Json
+    $pg = Parse-AgyUsagePayload $mockJson
+    Assert-True ($null -ne $pg -and $pg.fiveHourUsedPct -eq 18 -and $pg.weeklyUsedPct -eq 16 -and $pg.groups.Count -eq 2) "Parse-AgyUsagePayload parses real agy usage --json schema"
+} else {
+    Assert-True $false "Parse-AgyUsagePayload function found"
+}
+
 # 6. End-to-end MCP stdio test WITHOUT LS env vars
 $tmpDir = Join-Path $env:TEMP ("prism-smoke-" + [guid]::NewGuid().ToString("N").Substring(0,8))
 $oldAddr = $env:ANTIGRAVITY_LS_ADDRESS

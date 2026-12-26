@@ -10,11 +10,13 @@ $ErrorActionPreference = "Stop"
 
 $PluginRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $UiPath     = Join-Path $PluginRoot "ui\dashboard.html"
-$ServerVersion = "0.5.2"
+$ServerVersion = "0.6.0"
 $script:LastTitleSource = "saved_cache"
 $script:TranscriptCache = @{}
 $script:TokenHistory    = @{}
 $script:SessionBaseline = @{}
+$script:AgyCache        = $null
+$script:AgyCacheTtlSec  = 60
 
 if ([string]::IsNullOrWhiteSpace($DataDir)) {
     $DataDir = Join-Path $env:LOCALAPPDATA "prism-studio"
@@ -341,19 +343,107 @@ function Get-ConversationListAndContext([hashtable]$savedTitles, [hashtable]$cus
     return $sorted
 }
 
-function Try-ReadOfficialAgyUsage {
+function Resolve-AgyCliPath {
     $cmd = Get-Command agy -ErrorAction SilentlyContinue
-    if ($null -eq $cmd) { return $null }
-    try {
-        $out = & agy usage --json 2>$null
-        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($out)) { return $null }
-        return (($out -join "`n") | ConvertFrom-Json)
-    } catch {
-        return $null
+    if ($null -ne $cmd -and -not [string]::IsNullOrWhiteSpace($cmd.Source)) {
+        return $cmd.Source
     }
+    $fallback = @(
+        (Join-Path $env:LOCALAPPDATA "agy\bin\agy.exe"),
+        (Join-Path $env:USERPROFILE "AppData\Local\agy\bin\agy.exe")
+    )
+    foreach ($p in $fallback) {
+        if (-not [string]::IsNullOrWhiteSpace($p) -and (Test-Path -LiteralPath $p)) { return $p }
+    }
+    return $null
 }
 
-function Build-Telemetry([string]$requestedConvId = "") {
+function Parse-AgyUsagePayload($obj) {
+    if ($null -eq $obj) { return $null }
+    $res = @{
+        fiveHourUsedPct    = $null
+        fiveHourResetAtIso = $null
+        weeklyUsedPct      = $null
+        weeklyResetAtIso   = $null
+        groups             = @()
+    }
+    $groups = @()
+    if ($obj.PSObject.Properties["command"] -and $null -ne $obj.command -and
+        $obj.command.PSObject.Properties["data"] -and $null -ne $obj.command.data -and
+        $obj.command.data.PSObject.Properties["groups"]) {
+        $groups = @($obj.command.data.groups)
+    }
+
+    if ($groups.Count -gt 0) {
+        $parsedGroups = New-Object System.Collections.ArrayList
+        foreach ($g in $groups) {
+            if ($null -eq $g) { continue }
+            $gName = [string]$g.name
+            $gInfo = @{ name = $gName; fiveHourRemPct = $null; weeklyRemPct = $null; fiveHourReset = $null; weeklyReset = $null }
+            foreach ($b in @($g.buckets)) {
+                if ($null -eq $b) { continue }
+                $win = [string]$b.window
+                $idStr = [string]$b.id
+                $frac = if ($b.PSObject.Properties["remaining_fraction"]) { [double]$b.remaining_fraction } else { $null }
+                $rst = if ($b.PSObject.Properties["reset_time"] -and -not [string]::IsNullOrWhiteSpace([string]$b.reset_time)) { [string]$b.reset_time } else { $null }
+                if ($null -ne $frac) {
+                    $remPct = [math]::Max(0, [math]::Min(100, [math]::Round($frac * 100, 1)))
+                    if ($win -eq "5h" -or $idStr -like "*-5h") {
+                        $gInfo.fiveHourRemPct = $remPct
+                        $gInfo.fiveHourReset = $rst
+                    } elseif ($win -eq "weekly" -or $idStr -like "*-weekly") {
+                        $gInfo.weeklyRemPct = $remPct
+                        $gInfo.weeklyReset = $rst
+                    }
+                }
+            }
+            [void]$parsedGroups.Add($gInfo)
+            if ($gName -like "*Gemini*" -and $null -eq $res.fiveHourUsedPct -and $null -eq $res.weeklyUsedPct) {
+                if ($null -ne $gInfo.fiveHourRemPct) {
+                    $res.fiveHourUsedPct = [math]::Round(100 - [double]$gInfo.fiveHourRemPct, 1)
+                    if ($gInfo.fiveHourReset) { $res.fiveHourResetAtIso = $gInfo.fiveHourReset }
+                }
+                if ($null -ne $gInfo.weeklyRemPct) {
+                    $res.weeklyUsedPct = [math]::Round(100 - [double]$gInfo.weeklyRemPct, 1)
+                    if ($gInfo.weeklyReset) { $res.weeklyResetAtIso = $gInfo.weeklyReset }
+                }
+            }
+        }
+        $res.groups = @($parsedGroups)
+        if ($null -ne $res.fiveHourUsedPct -or $null -ne $res.weeklyUsedPct) { return $res }
+    }
+
+    # Legacy flat format fallback
+    if ($obj.PSObject.Properties["fiveHourUsedPct"]) { $res.fiveHourUsedPct = [double]$obj.fiveHourUsedPct }
+    if ($obj.PSObject.Properties["weeklyUsedPct"])   { $res.weeklyUsedPct   = [double]$obj.weeklyUsedPct }
+    if ($null -ne $res.fiveHourUsedPct -or $null -ne $res.weeklyUsedPct) { return $res }
+    return $null
+}
+
+function Try-ReadOfficialAgyUsage([bool]$force = $false) {
+    $nowUtc = (Get-Date).ToUniversalTime()
+    if (-not $force -and $null -ne $script:AgyCache) {
+        $age = ($nowUtc - $script:AgyCache.fetchedAt).TotalSeconds
+        if ($age -lt $script:AgyCacheTtlSec) { return $script:AgyCache.data }
+    }
+    $agyExe = Resolve-AgyCliPath
+    if ($null -eq $agyExe) { return $null }
+    try {
+        $out = & $agyExe usage --json 2>$null
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($out -join ""))) {
+            return if ($null -ne $script:AgyCache) { $script:AgyCache.data } else { $null }
+        }
+        $obj = (($out -join "`n") | ConvertFrom-Json)
+        $parsed = Parse-AgyUsagePayload $obj
+        if ($null -ne $parsed) {
+            $script:AgyCache = @{ fetchedAt = $nowUtc; data = $parsed }
+            return $parsed
+        }
+    } catch { }
+    return if ($null -ne $script:AgyCache) { $script:AgyCache.data } else { $null }
+}
+
+function Build-Telemetry([string]$requestedConvId = "", [bool]$forceAgy = $false) {
     $st = Load-State
     $defLim = [double]$st["contextLimitTokens"]
     if ($defLim -le 0) { $defLim = 1000000 }
@@ -436,13 +526,22 @@ function Build-Telemetry([string]$requestedConvId = "") {
         }
     })
 
-    $agy = Try-ReadOfficialAgyUsage
+    $agy = Try-ReadOfficialAgyUsage $forceAgy
     if ($null -ne $agy) {
         $st["sourceMode"] = "agy_cli"
-        if ($agy.PSObject.Properties["fiveHourUsedPct"]) { $st["fiveHourUsedPct"] = [double]$agy.fiveHourUsedPct }
-        if ($agy.PSObject.Properties["weeklyUsedPct"])   { $st["weeklyUsedPct"]   = [double]$agy.weeklyUsedPct }
+        if ($null -ne $agy.fiveHourUsedPct)    { $st["fiveHourUsedPct"]    = [double]$agy.fiveHourUsedPct }
+        if ($null -ne $agy.weeklyUsedPct)      { $st["weeklyUsedPct"]      = [double]$agy.weeklyUsedPct }
+        if ($null -ne $agy.fiveHourResetAtIso) { $st["fiveHourResetAtIso"] = [string]$agy.fiveHourResetAtIso }
+        if ($null -ne $agy.weeklyResetAtIso)   { $st["weeklyResetAtIso"]   = [string]$agy.weeklyResetAtIso }
+        $st["quotaGroups"] = @($agy.groups)
+        $exp5 = $false; $expWk = $false
+        try { $exp5 = ($nowUtc -ge ([DateTimeOffset]::Parse([string]$st["fiveHourResetAtIso"])).UtcDateTime) } catch { }
+        try { $expWk = ($nowUtc -ge ([DateTimeOffset]::Parse([string]$st["weeklyResetAtIso"])).UtcDateTime) } catch { }
+        $st["fiveHourExpired"] = $exp5
+        $st["weeklyExpired"]   = $expWk
     } else {
         $st["sourceMode"] = "manual_calibration"
+        $st["quotaGroups"] = @()
     }
     $st["serverVersion"] = $ServerVersion
     $st["titleSource"] = $script:LastTitleSource
@@ -557,7 +656,7 @@ while ($true) {
                             @{
                                 name = "refresh_prism_telemetry"
                                 description = "Refresh live per-conversation context occupancy and quota status."
-                                inputSchema = @{ type = "object"; properties = @{ conversationId = @{ type = "string" } } }
+                                inputSchema = @{ type = "object"; properties = @{ conversationId = @{ type = "string" }; forceRefreshAgy = @{ type = "boolean" } } }
                                 _meta = @{ ui = @{ visibility = @("app", "model") } }
                             }
                             @{
@@ -591,6 +690,7 @@ while ($true) {
 
                 if ($tname -eq "open_prism_dashboard" -or $tname -eq "summon_starlight_pet" -or $tname -eq "refresh_prism_telemetry") {
                     $reqCid = if ($toolArgs.PSObject.Properties["conversationId"]) { [string]$toolArgs.conversationId } else { "" }
+                    $forceAgy = if ($toolArgs.PSObject.Properties["forceRefreshAgy"]) { [bool]$toolArgs.forceRefreshAgy } else { $false }
                     $hasTitles = $toolArgs.PSObject.Properties["conversationTitles"] -and $null -ne $toolArgs.conversationTitles
                     if (-not [string]::IsNullOrWhiteSpace($reqCid) -or $hasTitles) {
                         $stTmp = Load-State
@@ -604,7 +704,7 @@ while ($true) {
                         }
                         Save-State $stTmp
                     }
-                    $tele = Build-Telemetry $reqCid
+                    $tele = Build-Telemetry $reqCid $forceAgy
                     $summary = "Gemini 星宠 [$($tele.sourceMode)] | 对话「$($tele.activeConversationTitle)」约 $($tele.contextEstimatedTokens)/$($tele.contextLimitTokens) tokens | 5h 剩 $(100-[int]$tele.fiveHourUsedPct)% | 周剩 $(100-[int]$tele.weeklyUsedPct)%"
                     Write-Rpc @{
                         jsonrpc = "2.0"; id = $id
