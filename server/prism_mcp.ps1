@@ -10,8 +10,11 @@ $ErrorActionPreference = "Stop"
 
 $PluginRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $UiPath     = Join-Path $PluginRoot "ui\dashboard.html"
-$ServerVersion = "0.4.4"
+$ServerVersion = "0.5.0"
 $script:LastTitleSource = "saved_cache"
+$script:TranscriptCache = @{}
+$script:TokenHistory    = @{}
+$script:SessionBaseline = @{}
 
 if ([string]::IsNullOrWhiteSpace($DataDir)) {
     $DataDir = Join-Path $env:LOCALAPPDATA "prism-studio"
@@ -29,12 +32,37 @@ function Get-DefaultState {
         weeklyUsedPct           = 22
         weeklyResetAtIso        = (Get-Date).AddDays(4.5).ToUniversalTime().ToString("o")
         contextLimitTokens      = 1000000
+        contextLimitsByConv     = @{}
         contextEstimatedTokens  = 0
         contextOverrideK        = -1
         selectedConversationId  = "auto"
         conversationTitles      = @{}
+        customAliases           = @{}
         updatedAt               = (Get-Date).ToUniversalTime().ToString("o")
     }
+}
+
+function Convert-ToStringHashtable($obj) {
+    $ht = @{}
+    if ($null -eq $obj) { return $ht }
+    foreach ($tp in $obj.PSObject.Properties) {
+        if (-not [string]::IsNullOrWhiteSpace([string]$tp.Value)) {
+            $ht[$tp.Name] = [string]$tp.Value
+        }
+    }
+    return $ht
+}
+
+function Convert-ToNumberHashtable($obj) {
+    $ht = @{}
+    if ($null -eq $obj) { return $ht }
+    foreach ($tp in $obj.PSObject.Properties) {
+        try {
+            $num = [double]$tp.Value
+            if ($num -gt 0) { $ht[$tp.Name] = $num }
+        } catch { }
+    }
+    return $ht
 }
 
 function Load-State {
@@ -44,18 +72,20 @@ function Load-State {
             $raw = [System.IO.File]::ReadAllText($StateFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
             foreach ($p in $raw.PSObject.Properties) {
                 if ($p.Name -eq "conversationTitles" -and $null -ne $p.Value) {
-                    $ht = @{}
-                    foreach ($tp in $p.Value.PSObject.Properties) {
-                        $ht[$tp.Name] = [string]$tp.Value
-                    }
-                    $st["conversationTitles"] = $ht
+                    $st["conversationTitles"] = Convert-ToStringHashtable $p.Value
+                } elseif ($p.Name -eq "customAliases" -and $null -ne $p.Value) {
+                    $st["customAliases"] = Convert-ToStringHashtable $p.Value
+                } elseif ($p.Name -eq "contextLimitsByConv" -and $null -ne $p.Value) {
+                    $st["contextLimitsByConv"] = Convert-ToNumberHashtable $p.Value
                 } else {
                     $st[$p.Name] = $p.Value
                 }
             }
         } catch { }
     }
-    if (-not ($st["conversationTitles"] -is [hashtable])) { $st["conversationTitles"] = @{} }
+    if (-not ($st["conversationTitles"] -is [hashtable]))  { $st["conversationTitles"]  = @{} }
+    if (-not ($st["customAliases"] -is [hashtable]))       { $st["customAliases"]       = @{} }
+    if (-not ($st["contextLimitsByConv"] -is [hashtable])) { $st["contextLimitsByConv"] = @{} }
     return $st
 }
 
@@ -184,10 +214,11 @@ function Get-LocalAnnotationMap {
     return @{ titles = $map; sideQuestionIds = $sideIds }
 }
 
-function Get-ConversationListAndContext([hashtable]$savedTitles) {
+function Get-ConversationListAndContext([hashtable]$savedTitles, [hashtable]$customAliases, [hashtable]$limitsByConv, [double]$defaultLimit) {
     $brainDir = Join-Path $env:USERPROFILE ".gemini\antigravity\brain"
     $csMap = @{}
     $script:LastTitleSource = "saved_cache"
+    $nowUtc = (Get-Date).ToUniversalTime()
 
     # 1. Try official ConversationService/ListConversations if LS env is present
     if ($env:ANTIGRAVITY_LS_ADDRESS -and $env:ANTIGRAVITY_CSRF_TOKEN) {
@@ -219,7 +250,7 @@ function Get-ConversationListAndContext([hashtable]$savedTitles) {
         $script:LastTitleSource = "annotations_live"
     }
 
-    # 3. Inspect local brain transcripts for exact tokens and cache hit rate (titles strictly from sidebar)
+    # 3. Inspect local brain transcripts with in-memory mtime+size cache
     $list = New-Object System.Collections.ArrayList
     if (Test-Path $brainDir) {
         $dirs = Get-ChildItem -Path $brainDir -Directory -ErrorAction SilentlyContinue |
@@ -233,11 +264,19 @@ function Get-ConversationListAndContext([hashtable]$savedTitles) {
                 $trPath = Join-Path $d.FullName ".system_generated\logs\transcript.jsonl"
                 if (-not (Test-Path -LiteralPath $trPath -ErrorAction Stop)) { continue }
                 $fi = Get-Item -LiteralPath $trPath -ErrorAction Stop
-                $tinfo = Get-ConversationTranscriptInfo $trPath ($csMap.ContainsKey($cid) -or $annMap.ContainsKey($cid))
+
+                $cached = $script:TranscriptCache[$trPath]
+                $tinfo = $null
+                if ($null -ne $cached -and $cached.ticks -eq $fi.LastWriteTimeUtc.Ticks -and $cached.length -eq $fi.Length) {
+                    $tinfo = $cached.info
+                } else {
+                    $tinfo = Get-ConversationTranscriptInfo $trPath ($csMap.ContainsKey($cid) -or $annMap.ContainsKey($cid))
+                    $script:TranscriptCache[$trPath] = @{ ticks = $fi.LastWriteTimeUtc.Ticks; length = $fi.Length; info = $tinfo }
+                }
                 if (-not $tinfo.isMain) { continue }
 
-                $title = if ($csMap.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace($csMap[$cid].title)) {
-                    $csMap[$cid].title
+                $sidebarTitle = if ($csMap.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace($csMap[$cid].title)) {
+                    [string]$csMap[$cid].title
                 } elseif ($annMap.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace($annMap[$cid].title)) {
                     [string]$annMap[$cid].title
                 } elseif ($null -ne $savedTitles -and $savedTitles.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace($savedTitles[$cid])) {
@@ -245,24 +284,60 @@ function Get-ConversationListAndContext([hashtable]$savedTitles) {
                 } else {
                     "对话 " + $cid.Substring(0, 6)
                 }
-                $runSt = if ($csMap.ContainsKey($cid)) { $csMap[$cid].runState } else { "RUN_STATE_IDLE" }
+
+                $hasAlias = ($null -ne $customAliases -and $customAliases.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace($customAliases[$cid]))
+                $title = if ($hasAlias) { [string]$customAliases[$cid] } else { $sidebarTitle }
+
+                $ageSec = ($nowUtc - $fi.LastWriteTimeUtc).TotalSeconds
+                $runSt = if ($csMap.ContainsKey($cid)) {
+                    $csMap[$cid].runState
+                } elseif ($ageSec -le 18) {
+                    "RUN_STATE_RUNNING"
+                } else {
+                    "RUN_STATE_IDLE"
+                }
+                $runInferred = (-not $csMap.ContainsKey($cid)) -and ($runSt -eq "RUN_STATE_RUNNING")
+
+                $tok = [int]$tinfo.estimatedTokens
+                if (-not $script:SessionBaseline.ContainsKey($cid)) {
+                    $script:SessionBaseline[$cid] = $tok
+                }
+                $deltaTok = $tok - [int]$script:SessionBaseline[$cid]
+
+                if (-not $script:TokenHistory.ContainsKey($cid)) {
+                    $script:TokenHistory[$cid] = New-Object System.Collections.ArrayList
+                }
+                $hist = $script:TokenHistory[$cid]
+                if ($hist.Count -eq 0 -or $hist[$hist.Count - 1] -ne $tok) {
+                    [void]$hist.Add($tok)
+                    while ($hist.Count -gt 16) { $hist.RemoveAt(0) }
+                }
+
+                $convLim = if ($null -ne $limitsByConv -and $limitsByConv.ContainsKey($cid)) { [double]$limitsByConv[$cid] } else { $defaultLimit }
 
                 [void]$list.Add([pscustomobject]@{
-                    id              = $cid
-                    title           = $title
-                    runState        = $runSt
-                    estimatedTokens = $tinfo.estimatedTokens
-                    cacheHitPct     = $tinfo.cacheHitPct
-                    model           = $tinfo.model
-                    transcriptBytes = $fi.Length
-                    updatedTs       = $fi.LastWriteTimeUtc.ToString("o")
-                    sortKey         = $fi.LastWriteTimeUtc.Ticks
+                    id                 = $cid
+                    title              = $title
+                    sidebarTitle       = $sidebarTitle
+                    isAliasPinned      = $hasAlias
+                    runState           = $runSt
+                    runStateInferred   = $runInferred
+                    estimatedTokens    = $tok
+                    sessionDeltaTokens = $deltaTok
+                    contextLimitTokens = $convLim
+                    contextHistory     = @($hist)
+                    cacheHitPct        = $tinfo.cacheHitPct
+                    model              = $tinfo.model
+                    transcriptBytes    = $fi.Length
+                    ageSeconds         = [int][math]::Max(0, [math]::Floor($ageSec))
+                    updatedTs          = $fi.LastWriteTimeUtc.ToString("o")
+                    sortKey            = $fi.LastWriteTimeUtc.Ticks
                 })
             } catch { continue }
         }
     }
 
-    $sorted = @($list | Sort-Object @{Expression={if($_.runState -eq 'RUN_STATE_RUNNING'){1}else{0}}; Descending=$true}, @{Expression='sortKey'; Descending=$true} | Select-Object -First 8)
+    $sorted = @($list | Sort-Object @{Expression={if($_.runState -eq 'RUN_STATE_RUNNING'){1}else{0}}; Descending=$true}, @{Expression='sortKey'; Descending=$true} | Select-Object -First 20)
     return $sorted
 }
 
@@ -280,7 +355,9 @@ function Try-ReadOfficialAgyUsage {
 
 function Build-Telemetry([string]$requestedConvId = "") {
     $st = Load-State
-    $convs = Get-ConversationListAndContext $st["conversationTitles"]
+    $defLim = [double]$st["contextLimitTokens"]
+    if ($defLim -le 0) { $defLim = 1000000 }
+    $convs = Get-ConversationListAndContext $st["conversationTitles"] $st["customAliases"] $st["contextLimitsByConv"] $defLim
     $selId = if (-not [string]::IsNullOrWhiteSpace($requestedConvId)) { $requestedConvId } else { [string]$st["selectedConversationId"] }
     if ([string]::IsNullOrWhiteSpace($selId)) { $selId = "auto" }
 
@@ -294,26 +371,68 @@ function Build-Telemetry([string]$requestedConvId = "") {
 
     $st["selectedConversationId"] = $selId
     if ($null -ne $active) {
-        $st["activeConversationId"]       = $active.id
-        $st["activeConversationTitle"]    = $active.title
-        $st["activeConversationRunState"] = $active.runState
-        $st["contextEstimatedTokens"]     = $active.estimatedTokens
-        $st["cacheHitPct"]                = $active.cacheHitPct
+        $st["activeConversationId"]          = $active.id
+        $st["activeConversationTitle"]       = $active.title
+        $st["activeConversationSidebarTitle"] = $active.sidebarTitle
+        $st["activeIsAliasPinned"]           = [bool]$active.isAliasPinned
+        $st["activeConversationRunState"]    = $active.runState
+        $st["activeRunStateInferred"]        = [bool]$active.runStateInferred
+        $st["activeConversationModel"]       = [string]$active.model
+        $st["activeAgeSeconds"]              = [int]$active.ageSeconds
+        $st["contextEstimatedTokens"]        = $active.estimatedTokens
+        $st["contextLimitTokens"]            = [double]$active.contextLimitTokens
+        $st["contextHistory"]                = @($active.contextHistory)
+        $st["sessionDeltaTokens"]            = [int]$active.sessionDeltaTokens
+        $st["cacheHitPct"]                   = $active.cacheHitPct
     } else {
-        $st["activeConversationId"]       = ""
-        $st["activeConversationTitle"]    = "暂无活跃对话"
-        $st["activeConversationRunState"] = "RUN_STATE_IDLE"
-        $st["contextEstimatedTokens"]     = 0
-        $st["cacheHitPct"]                = -1
+        $st["activeConversationId"]          = ""
+        $st["activeConversationTitle"]       = "暂无活跃对话"
+        $st["activeConversationSidebarTitle"] = ""
+        $st["activeIsAliasPinned"]           = $false
+        $st["activeConversationRunState"]    = "RUN_STATE_IDLE"
+        $st["activeRunStateInferred"]        = $false
+        $st["activeConversationModel"]       = ""
+        $st["activeAgeSeconds"]              = 99999
+        $st["contextEstimatedTokens"]        = 0
+        $st["contextHistory"]                = @()
+        $st["sessionDeltaTokens"]            = 0
+        $st["cacheHitPct"]                   = -1
     }
+
+    $validCaches = @($convs | Where-Object { $_.cacheHitPct -ge 0 } | ForEach-Object { [double]$_.cacheHitPct })
+    $avgCache = if ($validCaches.Count -gt 0) { [math]::Round((($validCaches | Measure-Object -Average).Average), 1) } else { -1 }
+    $totalTok = 0
+    $totalDelta = 0
+    foreach ($cv in $convs) {
+        $totalTok += [int]$cv.estimatedTokens
+        $totalDelta += [int]$cv.sessionDeltaTokens
+    }
+    $st["avgCacheHitPct"]     = $avgCache
+    $st["totalContextTokens"] = $totalTok
+    $st["totalDeltaTokens"]   = $totalDelta
+
+    $nowUtc = (Get-Date).ToUniversalTime()
+    $exp5 = $false; $expWk = $false
+    try { $exp5 = ($nowUtc -ge ([DateTimeOffset]::Parse([string]$st["fiveHourResetAtIso"])).UtcDateTime) } catch { }
+    try { $expWk = ($nowUtc -ge ([DateTimeOffset]::Parse([string]$st["weeklyResetAtIso"])).UtcDateTime) } catch { }
+    $st["fiveHourExpired"] = $exp5
+    $st["weeklyExpired"]   = $expWk
+
     $st["conversations"] = @($convs | ForEach-Object {
         @{
-            id              = $_.id
-            title           = $_.title
-            runState        = $_.runState
-            estimatedTokens = $_.estimatedTokens
-            cacheHitPct     = $_.cacheHitPct
-            updatedTs       = $_.updatedTs
+            id                 = $_.id
+            title              = $_.title
+            sidebarTitle       = $_.sidebarTitle
+            isAliasPinned      = $_.isAliasPinned
+            runState           = $_.runState
+            runStateInferred   = $_.runStateInferred
+            estimatedTokens    = $_.estimatedTokens
+            sessionDeltaTokens = $_.sessionDeltaTokens
+            contextLimitTokens = $_.contextLimitTokens
+            cacheHitPct        = $_.cacheHitPct
+            model              = $_.model
+            ageSeconds         = $_.ageSeconds
+            updatedTs          = $_.updatedTs
         }
     })
 
@@ -452,9 +571,12 @@ while ($true) {
                                         weeklyUsedPct          = @{ type = "number" }
                                         weeklyResetDays        = @{ type = "number" }
                                         contextLimitTokens     = @{ type = "number" }
+                                        contextLimitForConv    = @{ type = "object" }
                                         contextOverrideK       = @{ type = "number" }
                                         selectedConversationId = @{ type = "string" }
                                         conversationTitles     = @{ type = "object" }
+                                        customAliases          = @{ type = "object" }
+                                        clearCustomAlias       = @{ type = "string" }
                                     }
                                 }
                                 _meta = @{ ui = @{ visibility = @("app", "model") } }
@@ -500,6 +622,29 @@ while ($true) {
                             if (-not [string]::IsNullOrWhiteSpace([string]$tp.Value)) {
                                 $st["conversationTitles"][$tp.Name] = [string]$tp.Value
                             }
+                        }
+                    }
+                    if ($toolArgs.PSObject.Properties["customAliases"] -and $null -ne $toolArgs.customAliases) {
+                        foreach ($tp in $toolArgs.customAliases.PSObject.Properties) {
+                            if (-not [string]::IsNullOrWhiteSpace([string]$tp.Value)) {
+                                $st["customAliases"][$tp.Name] = [string]$tp.Value
+                            } else {
+                                $st["customAliases"].Remove($tp.Name)
+                            }
+                        }
+                    }
+                    if ($toolArgs.PSObject.Properties["clearCustomAlias"]) {
+                        $clrId = [string]$toolArgs.clearCustomAlias
+                        if (-not [string]::IsNullOrWhiteSpace($clrId) -and $st["customAliases"].ContainsKey($clrId)) {
+                            $st["customAliases"].Remove($clrId)
+                        }
+                    }
+                    if ($toolArgs.PSObject.Properties["contextLimitForConv"] -and $null -ne $toolArgs.contextLimitForConv) {
+                        $clc = $toolArgs.contextLimitForConv
+                        $cidKey = if ($clc.PSObject.Properties["conversationId"]) { [string]$clc.conversationId } else { "" }
+                        $limVal = if ($clc.PSObject.Properties["limitTokens"]) { [double]$clc.limitTokens } else { 0 }
+                        if (-not [string]::IsNullOrWhiteSpace($cidKey) -and $limVal -gt 0) {
+                            $st["contextLimitsByConv"][$cidKey] = $limVal
                         }
                     }
                     if ($toolArgs.PSObject.Properties["fiveHourResetHours"]) {

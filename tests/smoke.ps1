@@ -1,0 +1,114 @@
+﻿$ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$PluginRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+$ServerPath = Join-Path $PluginRoot "server\prism_mcp.ps1"
+$UiPath     = Join-Path $PluginRoot "ui\dashboard.html"
+$PluginJson = Join-Path $PluginRoot "plugin.json"
+$McpJson    = Join-Path $PluginRoot "mcp_config.json"
+
+$failures = New-Object System.Collections.Generic.List[string]
+function Assert-True([bool]$cond, [string]$msg) {
+    if ($cond) { Write-Host "[PASS] $msg" -ForegroundColor Green }
+    else {
+        Write-Host "[FAIL] $msg" -ForegroundColor Red
+        [void]$failures.Add($msg)
+    }
+}
+
+# 1. UTF-8 BOM check for PowerShell 5.1 compatibility
+$bytes = [System.IO.File]::ReadAllBytes($ServerPath)
+Assert-True ($bytes.Length -ge 3 -and $bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191) "prism_mcp.ps1 has UTF-8 BOM"
+
+# 2. PowerShell AST syntax check
+$tokens = $null; $errors = $null
+[System.Management.Automation.Language.Parser]::ParseFile($ServerPath, [ref]$tokens, [ref]$errors) | Out-Null
+Assert-True ($errors.Count -eq 0) "prism_mcp.ps1 parses with 0 syntax errors"
+
+# 3. Validate JSON files
+$jsonFiles = @($PluginJson, $McpJson) + (Get-ChildItem (Join-Path $PluginRoot "themes") -Filter "*.json" | Select-Object -ExpandProperty FullName)
+foreach ($jf in $jsonFiles) {
+    $leaf = Split-Path $jf -Leaf
+    try {
+        [System.IO.File]::ReadAllText($jf, [System.Text.Encoding]::UTF8) | ConvertFrom-Json | Out-Null
+        Assert-True $true "Valid JSON: $leaf"
+    } catch {
+        Assert-True $false "Valid JSON: $leaf ($($_.Exception.Message))"
+    }
+}
+
+# 4. Validate UI HTML structure
+$html = [System.IO.File]::ReadAllText($UiPath, [System.Text.Encoding]::UTF8)
+Assert-True ($html.Contains('<body data-mode="pane">')) "dashboard.html contains pane data-mode marker"
+Assert-True ($html.Contains('id="convSelect"')) "dashboard.html contains convSelect"
+Assert-True ($html.Contains('id="btnRename"')) "dashboard.html contains btnRename"
+
+# 5. Unit test Unescape-PbtxtString
+$src = [System.IO.File]::ReadAllText($ServerPath, [System.Text.Encoding]::UTF8)
+if ($src -match '(?s)(function Unescape-PbtxtString.*?\n\})') {
+    Invoke-Expression $Matches[1]
+    $esc = Unescape-PbtxtString '\344\270\255\346\226\207 \"hi\" \\end'
+    Assert-True ($esc -eq '中文 "hi" \end') "Unescape-PbtxtString decodes octal UTF-8 & escapes ($esc)"
+} else {
+    Assert-True $false "Unescape-PbtxtString function found"
+}
+
+# 6. End-to-end MCP stdio test WITHOUT LS env vars
+$tmpDir = Join-Path $env:TEMP ("prism-smoke-" + [guid]::NewGuid().ToString("N").Substring(0,8))
+$oldAddr = $env:ANTIGRAVITY_LS_ADDRESS
+$oldCsrf = $env:ANTIGRAVITY_CSRF_TOKEN
+$env:ANTIGRAVITY_LS_ADDRESS = ""
+$env:ANTIGRAVITY_CSRF_TOKEN = ""
+
+try {
+    $reqs = @(
+        '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}',
+        '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}',
+        '{"jsonrpc":"2.0","id":3,"method":"resources/list","params":{}}',
+        '{"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"ui://prism/dashboard.html"}}',
+        '{"jsonrpc":"2.0","id":5,"method":"resources/read","params":{"uri":"ui://prism/pet-inline.html"}}',
+        '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"save_prism_quota","arguments":{"customAliases":{"test-conv-id":"置顶别名"},"contextLimitForConv":{"conversationId":"test-conv-id","limitTokens":200000},"fiveHourResetHours":2.5,"weeklyResetDays":3}}}',
+        '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"refresh_prism_telemetry","arguments":{}}}',
+        '{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"save_prism_quota","arguments":{"clearCustomAlias":"test-conv-id"}}}'
+    ) -join "`n"
+
+    $out = $reqs | & powershell -NoProfile -ExecutionPolicy Bypass -File $ServerPath "--data-dir=$tmpDir" 2>&1
+    $exitCode = $LASTEXITCODE
+    Assert-True ($exitCode -eq 0) "MCP server exited cleanly with code 0"
+
+    $lines = @($out | ForEach-Object { [string]$_ } | Where-Object { $_.Trim().StartsWith('{') })
+    Assert-True ($lines.Count -eq 8) "MCP server returned 8 JSON-RPC responses (got $($lines.Count))"
+
+    if ($lines.Count -eq 8) {
+        $r1 = $lines[0] | ConvertFrom-Json
+        $r2 = $lines[1] | ConvertFrom-Json
+        $r3 = $lines[2] | ConvertFrom-Json
+        $r5 = $lines[4] | ConvertFrom-Json
+        $r6 = $lines[5] | ConvertFrom-Json
+        $r7 = $lines[6] | ConvertFrom-Json
+        $r8 = $lines[7] | ConvertFrom-Json
+
+        $manifestVer = ([System.IO.File]::ReadAllText($PluginJson, [System.Text.Encoding]::UTF8) | ConvertFrom-Json).version
+        Assert-True ($r1.result.serverInfo.version -eq $manifestVer) "serverInfo.version matches plugin.json ($($r1.result.serverInfo.version) == $manifestVer)"
+        Assert-True (@($r2.result.tools).Count -eq 4) "tools/list returns 4 tools"
+        Assert-True (@($r3.result.resources).Count -eq 2) "resources/list returns 2 resources"
+        Assert-True ($r5.result.contents[0].text.Contains('<body data-mode="inline">')) "pet-inline.html injects inline mode"
+        Assert-True ($r6.result.structuredContent.customAliases.'test-conv-id' -eq '置顶别名') "save_prism_quota persists customAliases"
+        Assert-True ($r6.result.structuredContent.contextLimitsByConv.'test-conv-id' -eq 200000) "save_prism_quota persists contextLimitsByConv"
+        Assert-True ($null -ne $r7.result.structuredContent.titleSource) "refresh_prism_telemetry exposes titleSource"
+        Assert-True ($r7.result.structuredContent.fiveHourExpired -eq $false) "fiveHourExpired is false after resetting to +2.5h"
+        Assert-True ($r7.result.structuredContent.weeklyExpired -eq $false) "weeklyExpired is false after resetting to +3d"
+        Assert-True ($null -eq $r8.result.structuredContent.customAliases.PSObject.Properties['test-conv-id']) "clearCustomAlias removes pinned alias"
+    }
+} finally {
+    $env:ANTIGRAVITY_LS_ADDRESS = $oldAddr
+    $env:ANTIGRAVITY_CSRF_TOKEN = $oldCsrf
+    if (Test-Path $tmpDir) { Remove-Item -Recurse -Force $tmpDir -ErrorAction SilentlyContinue }
+}
+
+if ($failures.Count -gt 0) {
+    Write-Host "`nSmoke tests FAILED: $($failures.Count) failure(s)" -ForegroundColor Red
+    exit 1
+}
+Write-Host "`nAll smoke tests PASSED!" -ForegroundColor Green
+exit 0
