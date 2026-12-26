@@ -1,8 +1,8 @@
 {
   "name": "prism-studio",
-  "displayName": "Prism Studio",
-  "description": "5 animated optical & starlight UI themes plus an interactive Gemini Starlight pixel cat mascot with hover quota/context HUD and per-conversation switching.",
-  "version": "0.7.1",
+  "displayName": "Prism Studio · 壁纸工坊与星宠",
+  "description": "Upload any image to preview and apply a soft top-to-bottom faded desktop wallpaper theme (plus Almond Blossom & 5 animated presets), alongside the interactive Gemini Starlight pixel cat with live agy quota & sidebar conversation sync.",
+  "version": "0.7.2",
   "logo": "assets/logo.svg",
   "author": {
     "name": "joseph44-rm",
@@ -12,8 +12,8 @@
   "repository": "https://github.com/joseph44-rm/prism-studio",
   "license": "MIT",
   "suggestedPrompts": [
+    "打开壁纸工坊上传图片生成渐变柔化桌面主题",
     "在对话里召唤一只小巧的 Gemini 星宠卡片",
-    "打开侧边栏 Gemini 星宠面板并实时查看当前对话上下文",
-    "切换动态星光主题 Gemini Starlight"
+    "打开侧边栏查看实时额度与当前对话上下文"
   ]
 }

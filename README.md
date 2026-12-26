@@ -1,18 +1,27 @@
-# Prism Studio · 动态星光主题 & Gemini 互动像素桌宠
+# Prism Studio · 渐变壁纸工坊 & Gemini 互动像素桌宠
 
-一套 **100% 遵循 Antigravity 官方扩展规范** 的纯源码插件包：无任何二进制可执行文件、无 CDP 调试注入、无未公开接口探测。
+一套 **100% 遵循 Antigravity 官方扩展规范** 的纯源码插件包：支持上传任意图片生成**自上而下渐变柔化 + 输入框雾感虚化**的桌面端壁纸主题（附带实时预览）、内置 **6 套**高审美预设主题（含杏花雾语 **Almond Blossom**），并自带 **Gemini 星宠** 互动像素桌宠与 `agy` 全自动额度监控。无任何二进制可执行文件、无 CDP 调试注入、无未公开接口探测。
 
-## 核心亮点（v0.6.0）
+## 核心亮点（v0.7.2）
 
-### 1. 五套高审美动态特效主题（外观预设一键切换）
-启用插件后，5 套带动态 SVG 极光/星芒壁纸的主题直接注册到 **Settings → Appearance → Preset**：
+### 1. 「壁纸工坊」自定义桌面背景（拖图即预览 · 默认渐变柔化）
+打开 **Gemini 星宠** 侧边栏，切换到 **🖼 壁纸工坊** 标签页：
+- **极简零繁琐操作**：点击或拖入任意 `PNG / JPG / WebP` 图片，无需调一堆参数；
+- **默认「杏花雾语」渐变虚化风格**：自动保留上半部分清晰画作，自上而下平滑过渡到柔和雾感虚化背景，让底部输入框与聊天文字始终清晰好读；
+- **自动取色**：根据图片色调自动派生和谐的 `background` / `sidebar` / `card` / `primary` / `link` 配色；
+- **桌面端实时预览**：内置模拟侧边栏 + 问候语 + 底部输入框预览框，所见即所得；
+- **一键写入桌面主题**：自动压缩至 Antigravity 官方 `4 MiB` 限制内，保存为 `themes/custom-wallpaper.json`（支持随时点击「清除自定义」还原）。
+
+### 2. 六套高审美预设主题（外观预设一键切换）
+启用插件后，6 套主题直接注册到 **Settings → Appearance → Preset**：
+- **Almond Blossom（杏花雾语 · Dark）**：原创青灰油画杏花壁纸 + 上下渐变雾感过渡 + 温柔奶油青配色
 - **Gemini Starlight（星光猫耳 · Dark）**：深空紫黑 `#090714` + 熏衣草紫 `#A855F7` + 异色瞳粉金双点缀 + 闪烁星芒与缓动星云壁纸
 - **Prism Aurora（极光呼吸 · Dark）**：午夜蓝 `#060B14` + 极光青 `#2DD4BF` + 动态极光涟漪壁纸
 - **Solaris Ember（熔金余晖 · Dark）**：火山炭黑 `#11090C` + 珊瑚红 `#F43F5E` + 呼吸日冕壁纸
 - **Sakura Prism（樱岚星彩 · Light）**：珍珠浅粉 `#FDF7FA` + 樱花品红 `#DB2777` + 柔光流动壁纸
 - **Glacier Neon（冰川流光 · Light）**：冰川浅蓝 `#F0F7FF` + 霓虹天蓝 `#0284C7` + 极地流光壁纸
 
-### 2. 「Gemini 星宠」物理拖拽像素桌宠（侧边栏 + 对话内嵌小卡片）
+### 3. 「Gemini 星宠」物理拖拽像素桌宠（侧边栏 + 对话内嵌小卡片）
 - **双模式形态**：既可在侧边栏/独立页打开 **Gemini 星宠**，也可直接在对话中通过 `summon_starlight_pet` 召唤 **186px 超紧凑内嵌横条卡片**。
 - **物理拖拽与跌落互动**（严格限制在面板框内）：
   - 按住拎起 → 切换「被拎起晃脚 >_<」像素动作并随拖速倾斜；
@@ -41,9 +50,14 @@
 | `summon_starlight_pet` | 在对话内渲染紧凑可拖拽星宠卡片，支持传入 `conversationId` 与 `conversationTitles` |
 | `refresh_prism_telemetry` | 刷新当前对话上下文占用、缓存命中率、额度与侧边栏对话列表 |
 | `save_prism_quota` | 保存 5h / 周额度、重置倒计时、全局或单对话上下文上限、`conversationTitles`、`customAliases` 与 `clearCustomAlias` |
+| `save_custom_wallpaper` | 保存处理后的壁纸图像（`≤ 4 MiB`）及自动配色，生成 `themes/custom-wallpaper.json` 桌面主题预设 |
+| `clear_custom_wallpaper` | 移除自定义上传的壁纸主题并清理临时图片文件 |
 
 ## 更新日志
 
+- **v0.7.2**：更新插件标题（`Prism Studio · 壁纸工坊与星宠`）、描述、`suggestedPrompts` 与完整 README 文档。
+- **v0.7.1**：新增极简 **壁纸工坊** 标签页（拖入图片实时预览模拟桌面效果，默认自上而下渐变柔化与输入框雾感虚化，一键写入桌面主题 / 清除自定义）。
+- **v0.7.0**：新增原创油画风 **Almond Blossom（杏花雾语）** 主题预设与 `save_custom_wallpaper` / `clear_custom_wallpaper` MCP 工具。
 - **v0.6.0**：接入官方 **`agy usage --json` 全自动额度同步**（自动解析 `Gemini Models` 5h/周额度与重置时间 + `3P` 组余量，自动定位 `%LOCALAPPDATA%\agy\bin\agy.exe`，内置 60s 缓存与 `↻ 立即同步`）；同步成功后自动隐藏冗余手动输入框。
 - **v0.5.2**：新增星宠 **自动** 状态联动（敲代码 / 汗颜提醒 / 元气 / 打盹）、着陆栏自主散步、双击爱心/星芒粒子爆发、5 套主题联动配色皮肤（`🎨`）与可选 8-bit 合成音效（`🔇/🔊`，默认静音）。
 - **v0.5.1**：`✎` 改用沙箱安全内联重命名栏（支持置顶别名与恢复侧栏）；新增模型名徽章、`/compact` 预警脉冲、上下文趋势折线（sparkline）、本轮增幅 `Δ`、均缓存统计、一键复制摘要（`📋`）、过期重置提示、`+1/+5/0` 快捷校准与单对话上限设置。
@@ -71,7 +85,7 @@ git clone https://github.com/joseph44-rm/prism-studio.git "$env:USERPROFILE\.gem
 - `plugin.json` / `mcp_config.json`：插件清单与 MCP stdio 服务配置
 - `server/prism_mcp.ps1`：PowerShell MCP 后端服务（遥测、对话列表与标题同步）
 - `ui/dashboard.html`：星宠交互与用量浮窗界面（兼顾侧边栏与内嵌横条双模式）
-- `themes/` & `assets/`：5 套动态主题配置与 SVG 壁纸/图标
+- `themes/` & `assets/`：6 套预设主题（含杏花雾语 **Almond Blossom** 与 5 套动态星光/极光 SVG 主题）及图标/壁纸素材（自定义上传后生成 `custom-wallpaper.*`）
 - `rules/AGENTS.md`：插件内置规则（对话标题同步与 GitHub 提交推送约定）
 - `tests/smoke.ps1`：一键校验 BOM、PowerShell 语法、JSON 配置、UI 标记与无 LS 环境变量 MCP 端到端响应
 
