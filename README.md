@@ -2,7 +2,7 @@
 
 一套 **100% 遵循 Antigravity 官方扩展规范** 的纯源码插件包：无任何二进制可执行文件、无 CDP 调试注入、无未公开接口探测。
 
-## 核心亮点（v0.4.3）
+## 核心亮点（v0.4.4）
 
 ### 1. 五套高审美动态特效主题（外观预设一键切换）
 启用插件后，5 套带动态 SVG 极光/星芒壁纸的主题直接注册到 **Settings → Appearance → Preset**：
@@ -20,10 +20,10 @@
   - 轻戳点击 → 切换 **暗中观察 / >w< 元气 / 打盹** 三种表情。
 - **悬停显示用量、互动时自动消失**：鼠标静静悬停在星宠身上即展开毛玻璃用量浮窗（5h 额度、周额度、**按对话实时切换的上下文占用**），**一旦开始拖拽、掉落或点击互动，浮窗立即自动隐藏**不挡视野。
 - **真实侧边栏标题 & 精确 Token 遥测**：
-  - 优先通过官方 `ConversationService/ListConversations` 读取侧边栏真实标题（显式 UTF-8 解码，避免 Windows PowerShell 中文乱码），并自动过滤已不在侧边栏里的遗留目录；
-  - 支持通过 `conversationTitles` 参数或下拉框旁的 `✎` 按钮持久化自定义标题映射（即使后台进程未继承 `ANTIGRAVITY_LS_ADDRESS` 也能显示正确标题）；
+  - 优先通过官方 `ConversationService/ListConversations` 读取侧边栏真实标题；当后台 MCP 子进程未继承 `ANTIGRAVITY_LS_ADDRESS` 时，自动实时读取本地 `annotations/*.pbtxt` 标题（显式 UTF-8 解码，支持新建/重命名即时同步，自动过滤归档与 `side_question_cascade_ids` 支线会话）；
+  - 支持通过 `conversationTitles` 参数或下拉框旁的 `✎` 按钮持久化自定义标题映射；
   - 直接从对话 `transcript.jsonl` 最新 `PLANNER_RESPONSE` 提取精确 token 用量与缓存命中率；
-  - 底部状态栏实时标出标题来源与后端版本（`侧边栏实时` / `标题缓存` · `v0.4.3`；若仍为旧进程会提示 `旧进程待重载`）。
+  - 底部状态栏实时标出标题来源与后端版本（`侧边栏实时` / `标题缓存` · `v0.4.4`；若仍为旧进程会提示 `旧进程待重载`）。
 
 ---
 
@@ -38,6 +38,7 @@
 
 ## 更新日志
 
+- **v0.4.4**：新增本地 `annotations/*.pbtxt` 实时标题读取（支持新建/改名对话 3s 内自动同步，无需 `ANTIGRAVITY_LS_ADDRESS`），并自动过滤已归档对话与 `side_question_cascade_ids` 支线会话。
 - **v0.4.3**：`ListConversations` 成功时严格只保留侧边栏活跃对话；底部状态栏新增版本与标题来源指示（`侧边栏实时` / `标题缓存` / `旧进程待重载`）；同步对齐 `plugin.json` 与 `serverInfo.version`。
 - **v0.4.2**：新增 `conversationTitles` 持久化同步与 `✎` 手动重命名按钮；修复 Windows PowerShell 5.1 读取中文标题的 UTF-8 乱码问题；增加单目录无权限容错；新增 `rules/AGENTS.md`（标题同步规则与每次修改自动提交推送规则）。
 - **v0.4.1**：从 `transcript.jsonl` 提取精确 context token 与缓存命中率。

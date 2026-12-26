@@ -913,7 +913,7 @@
     });
     sel.value = curVal;
 
-    const titleTag = state.titleSource === "sidebar_live" ? " · 侧边栏实时" : (state.titleSource === "saved_cache" ? " · 标题缓存" : "");
+    const titleTag = (state.titleSource === "sidebar_live" || state.titleSource === "annotations_live") ? " · 侧边栏实时" : (state.titleSource === "saved_cache" ? " · 标题缓存" : "");
     const verTag = state.serverVersion ? ` · v${state.serverVersion}` : " · 旧进程待重载";
     document.getElementById("modeFoot").textContent =
       (state.sourceMode === "agy_cli" ? "官方 agy CLI 自动" : "按对话实时估算") + titleTag + verTag + " · 3s 自动刷新";

@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 
 $PluginRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $UiPath     = Join-Path $PluginRoot "ui\dashboard.html"
-$ServerVersion = "0.4.3"
+$ServerVersion = "0.4.4"
 $script:LastTitleSource = "saved_cache"
 
 if ([string]::IsNullOrWhiteSpace($DataDir)) {
@@ -124,6 +124,66 @@ function Get-ConversationTranscriptInfo([string]$trPath, [bool]$hasCsEntry) {
     return $info
 }
 
+function Unescape-PbtxtString([string]$raw) {
+    if ([string]::IsNullOrEmpty($raw)) { return "" }
+    $bytes = New-Object System.Collections.Generic.List[byte]
+    $i = 0
+    while ($i -lt $raw.Length) {
+        if ($raw[$i] -eq '\' -and ($i + 1) -lt $raw.Length) {
+            $next = $raw[$i + 1]
+            if ($next -match '[0-7]' -and ($i + 3) -lt $raw.Length -and $raw.Substring($i + 1, 3) -match '^[0-7]{3}$') {
+                $bytes.Add([byte][Convert]::ToInt32($raw.Substring($i + 1, 3), 8))
+                $i += 4
+                continue
+            }
+            $ch = switch ($next) {
+                'n' { "`n" }
+                'r' { "`r" }
+                't' { "`t" }
+                '"' { '"' }
+                "'" { "'" }
+                '\' { '\' }
+                default { $next }
+            }
+            $bytes.AddRange([System.Text.Encoding]::UTF8.GetBytes([string]$ch))
+            $i += 2
+            continue
+        }
+        $bytes.AddRange([System.Text.Encoding]::UTF8.GetBytes([string]$raw[$i]))
+        $i += 1
+    }
+    return [System.Text.Encoding]::UTF8.GetString($bytes.ToArray())
+}
+
+function Get-LocalAnnotationMap {
+    $annDir = Join-Path $env:USERPROFILE ".gemini\antigravity\annotations"
+    $map = @{}
+    $sideIds = @{}
+    if (-not (Test-Path -LiteralPath $annDir)) {
+        return @{ titles = $map; sideQuestionIds = $sideIds }
+    }
+    try {
+        $files = Get-ChildItem -LiteralPath $annDir -Filter "*.pbtxt" -File -ErrorAction SilentlyContinue
+        foreach ($f in @($files)) {
+            try {
+                $cid = [System.IO.Path]::GetFileNameWithoutExtension($f.Name)
+                if ($cid -notmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') { continue }
+                $txt = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
+                $title = ""
+                if ($txt -match '(?:^|[\s\r\n])title\s*:\s*"((?:\\.|[^"\\])*)"') {
+                    $title = Unescape-PbtxtString $Matches[1]
+                }
+                $archived = ($txt -match '(?:^|[\s\r\n])archived\s*:\s*true\b')
+                $map[$cid] = @{ title = $title; archived = $archived }
+                foreach ($m in [regex]::Matches($txt, 'side_question_cascade_ids\s*:\s*"([^"]+)"')) {
+                    $sideIds[$m.Groups[1].Value] = $true
+                }
+            } catch { continue }
+        }
+    } catch { }
+    return @{ titles = $map; sideQuestionIds = $sideIds }
+}
+
 function Get-ConversationListAndContext([hashtable]$savedTitles) {
     $brainDir = Join-Path $env:USERPROFILE ".gemini\antigravity\brain"
     $csMap = @{}
@@ -151,7 +211,15 @@ function Get-ConversationListAndContext([hashtable]$savedTitles) {
         } catch { }
     }
 
-    # 2. Inspect local brain transcripts for exact tokens and cache hit rate (titles strictly from sidebar/savedTitles)
+    # 2. Read local annotations/*.pbtxt for real-time sidebar titles (works even when MCP has no LS env)
+    $annRes = Get-LocalAnnotationMap
+    $annMap = $annRes.titles
+    $sideIds = $annRes.sideQuestionIds
+    if ($csMap.Count -eq 0 -and $annMap.Count -gt 0) {
+        $script:LastTitleSource = "annotations_live"
+    }
+
+    # 3. Inspect local brain transcripts for exact tokens and cache hit rate (titles strictly from sidebar)
     $list = New-Object System.Collections.ArrayList
     if (Test-Path $brainDir) {
         $dirs = Get-ChildItem -Path $brainDir -Directory -ErrorAction SilentlyContinue |
@@ -160,14 +228,18 @@ function Get-ConversationListAndContext([hashtable]$savedTitles) {
             try {
                 $cid = $d.Name
                 if ($csMap.Count -gt 0 -and -not $csMap.ContainsKey($cid)) { continue }
+                if ($sideIds.ContainsKey($cid)) { continue }
+                if ($annMap.ContainsKey($cid) -and $annMap[$cid].archived) { continue }
                 $trPath = Join-Path $d.FullName ".system_generated\logs\transcript.jsonl"
                 if (-not (Test-Path -LiteralPath $trPath -ErrorAction Stop)) { continue }
                 $fi = Get-Item -LiteralPath $trPath -ErrorAction Stop
-                $tinfo = Get-ConversationTranscriptInfo $trPath ($csMap.ContainsKey($cid))
+                $tinfo = Get-ConversationTranscriptInfo $trPath ($csMap.ContainsKey($cid) -or $annMap.ContainsKey($cid))
                 if (-not $tinfo.isMain) { continue }
 
                 $title = if ($csMap.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace($csMap[$cid].title)) {
                     $csMap[$cid].title
+                } elseif ($annMap.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace($annMap[$cid].title)) {
+                    [string]$annMap[$cid].title
                 } elseif ($null -ne $savedTitles -and $savedTitles.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace($savedTitles[$cid])) {
                     [string]$savedTitles[$cid]
                 } else {
