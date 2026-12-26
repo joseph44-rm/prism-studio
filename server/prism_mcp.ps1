@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 
 $PluginRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $UiPath     = Join-Path $PluginRoot "ui\dashboard.html"
-$ServerVersion = "0.7.2"
+$ServerVersion = "0.8.0"
 $script:LastTitleSource = "saved_cache"
 $script:TranscriptCache = @{}
 $script:TokenHistory    = @{}
@@ -98,10 +98,10 @@ function Save-CustomWallpaper($argsObj) {
         }
     } else {
         @{
-            background = "#14262E"; foreground = "#F0F6F8"; primary = "#69BAC2"; primaryForeground = "#0B1E24"; codeForeground = "#F5E4C3"
-            sidebar = "#0F1E25"; card = "#19303A"; homeGlow = "#7DD3D82E"; border = "#A8DCE022"; cardBorder = "#F5E4C328"
-            sidebarStrong = "#0B161B"; cardStrong = "#1F3B47"; borderStrong = "#A8DCE03A"; cardBorderStrong = "#F5E4C344"
-            link = "#A5E4E8"; success = "#7DD9B4"; warning = "#F3CF8A"; error = "#F29CA3"
+            background = "#0E2028"; foreground = "#F4FAFB"; primary = "#74C7CF"; primaryForeground = "#07181E"; codeForeground = "#F7E7C8"
+            sidebar = "#0A181F"; card = "#142B35"; homeGlow = "#7DD3D82E"; border = "#A8DCE026"; cardBorder = "#F5E4C32E"
+            sidebarStrong = "#071217"; cardStrong = "#193542"; borderStrong = "#A8DCE040"; cardBorderStrong = "#F5E4C348"
+            link = "#AEE8EC"; success = "#86E0BE"; warning = "#F6D594"; error = "#F5A6AD"
         }
     }
     if ($argsObj.PSObject.Properties["palette"] -and $null -ne $argsObj.palette) {
@@ -113,14 +113,42 @@ function Save-CustomWallpaper($argsObj) {
         }
     }
 
+    # Generate feathered chatColumn reading veil SVG matching the theme background
+    $veilColor = [string]$pal["background"]
+    if ($veilColor -notmatch '^#[0-9a-fA-F]{6}$') { $veilColor = "#0E2028" }
+    $veilSvg = @"
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="colVeil" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="$veilColor" stop-opacity="0"/>
+      <stop offset="9%" stop-color="$veilColor" stop-opacity="0.52"/>
+      <stop offset="18%" stop-color="$veilColor" stop-opacity="0.72"/>
+      <stop offset="82%" stop-color="$veilColor" stop-opacity="0.72"/>
+      <stop offset="91%" stop-color="$veilColor" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="$veilColor" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="topWash" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="$veilColor" stop-opacity="0.22"/>
+      <stop offset="40%" stop-color="$veilColor" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="$veilColor" stop-opacity="0.18"/>
+    </linearGradient>
+  </defs>
+  <rect width="100" height="100" fill="url(#colVeil)"/>
+  <rect width="100" height="100" fill="url(#topWash)"/>
+</svg>
+"@
+    $veilPath = Join-Path $assetsDir "custom-chat-column.svg"
+    [System.IO.File]::WriteAllText($veilPath, $veilSvg, (New-Object System.Text.UTF8Encoding($false)))
+
     $themeObj = [ordered]@{
         id    = "custom-wallpaper"
         label = $label
         mode  = $mode
         seeds = $pal
         wallpapers = [ordered]@{
-            home = [ordered]@{ src = "assets/$fileName"; rendering = "auto"; opacity = 0.96 }
-            chat = [ordered]@{ src = "assets/$fileName"; rendering = "auto"; opacity = 0.92 }
+            home       = [ordered]@{ src = "assets/$fileName"; rendering = "auto"; opacity = 0.94 }
+            chat       = [ordered]@{ src = "assets/$fileName"; rendering = "auto"; opacity = 0.46 }
+            chatColumn = [ordered]@{ src = "assets/custom-chat-column.svg"; rendering = "auto"; opacity = 1 }
         }
     }
     $themeJson = $themeObj | ConvertTo-Json -Depth 6
@@ -146,6 +174,8 @@ function Clear-CustomWallpaper {
     if (Test-Path -LiteralPath $themeFile) { Remove-Item -LiteralPath $themeFile -Force -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $assetsDir) {
         Get-ChildItem -LiteralPath $assetsDir -Filter "custom-wallpaper.*" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+        $customVeil = Join-Path $assetsDir "custom-chat-column.svg"
+        if (Test-Path -LiteralPath $customVeil) { Remove-Item -LiteralPath $customVeil -Force -ErrorAction SilentlyContinue }
     }
     $wState = @{ hasCustom = $false; label = ""; mode = "dark"; fileName = ""; updatedAt = (Get-Date).ToUniversalTime().ToString("o") }
     [System.IO.File]::WriteAllText($WallpaperStateFile, ($wState | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))

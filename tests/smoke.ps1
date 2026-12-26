@@ -129,13 +129,17 @@ try {
     if (Test-Path $tmpDir) { Remove-Item -Recurse -Force $tmpDir -ErrorAction SilentlyContinue }
 }
 
-# 7. Verify Almond Blossom preset asset size (< 4 MiB)
+# 7. Verify Almond Blossom preset asset size (< 4 MiB) & chatColumn veil SVG
 $abImg = Join-Path $PluginRoot "assets\wallpaper-almond-blossom.jpg"
+$abVeil = Join-Path $PluginRoot "assets\chat-column-veil-almond.svg"
 Assert-True (Test-Path -LiteralPath $abImg) "assets/wallpaper-almond-blossom.jpg exists"
+Assert-True (Test-Path -LiteralPath $abVeil) "assets/chat-column-veil-almond.svg exists"
 if (Test-Path -LiteralPath $abImg) {
     $sz = (Get-Item -LiteralPath $abImg).Length
     Assert-True ($sz -gt 1024 -and $sz -le 4194304) "Almond Blossom wallpaper size within 4 MiB ($sz bytes)"
 }
+$abJson = [System.IO.File]::ReadAllText((Join-Path $PluginRoot "themes\almond-blossom.json"), [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+Assert-True ($null -ne $abJson.wallpapers.chatColumn -and $abJson.wallpapers.chat.opacity -le 0.5) "Almond Blossom uses chatColumn veil and softer chat opacity"
 
 # 8. Test save_custom_wallpaper & clear_custom_wallpaper round-trip (cleans up automatically)
 $tmpDir2 = Join-Path $env:TEMP ("prism-wp-" + [guid]::NewGuid().ToString("N").Substring(0,8))
@@ -159,6 +163,8 @@ try {
     $customTheme = Join-Path $PluginRoot "themes\custom-wallpaper.json"
     if (Test-Path -LiteralPath $customTheme) { Remove-Item -LiteralPath $customTheme -Force -ErrorAction SilentlyContinue }
     Get-ChildItem (Join-Path $PluginRoot "assets") -Filter "custom-wallpaper.*" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    $customVeil = Join-Path $PluginRoot "assets\custom-chat-column.svg"
+    if (Test-Path -LiteralPath $customVeil) { Remove-Item -LiteralPath $customVeil -Force -ErrorAction SilentlyContinue }
     if (Test-Path $tmpDir2) { Remove-Item -Recurse -Force $tmpDir2 -ErrorAction SilentlyContinue }
 }
 

@@ -2,7 +2,7 @@
   "name": "prism-studio",
   "displayName": "Prism Studio · 壁纸工坊与星宠",
   "description": "Upload any image to preview and apply a soft top-to-bottom faded desktop wallpaper theme (plus Almond Blossom & 5 animated presets), alongside the interactive Gemini Starlight pixel cat with live agy quota & sidebar conversation sync.",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "logo": "assets/logo.svg",
   "author": {
     "name": "joseph44-rm",

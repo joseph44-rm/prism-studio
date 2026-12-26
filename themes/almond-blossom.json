@@ -3,55 +3,60 @@
   "label": "Almond Blossom",
   "mode": "dark",
   "seeds": {
-    "background": "#152B34",
-    "foreground": "#F0F6F7",
-    "primary": "#69BAC2",
-    "primaryForeground": "#0B1F26",
-    "codeForeground": "#F5E4C3",
-    "sidebar": "#10222A",
-    "card": "#1A3540",
+    "background": "#0E2028",
+    "foreground": "#F4FAFB",
+    "primary": "#74C7CF",
+    "primaryForeground": "#07181E",
+    "codeForeground": "#F7E7C8",
+    "sidebar": "#0A181F",
+    "card": "#142B35",
     "homeGlow": "#7DD3D830",
-    "border": "#A8DCE022",
-    "cardBorder": "#F5E4C328",
-    "sidebarStrong": "#0C1A20",
-    "cardStrong": "#1F3F4C",
-    "borderStrong": "#A8DCE03A",
-    "cardBorderStrong": "#F5E4C344",
-    "link": "#A5E4E8",
-    "success": "#7DD9B4",
-    "warning": "#F3CF8A",
-    "error": "#F29CA3"
+    "border": "#A8DCE026",
+    "cardBorder": "#F5E4C32E",
+    "sidebarStrong": "#071217",
+    "cardStrong": "#193542",
+    "borderStrong": "#A8DCE040",
+    "cardBorderStrong": "#F5E4C348",
+    "link": "#AEE8EC",
+    "success": "#86E0BE",
+    "warning": "#F6D594",
+    "error": "#F5A6AD"
   },
   "syntax": {
-    "comment": "#8FB2B9",
-    "punctuation": "#BFD6DA",
-    "property": "#A5E4E8",
-    "deleted": "#F29CA3",
-    "inserted": "#7DD9B4",
-    "tag": "#91D6DC",
-    "constant": "#F5E4C3",
-    "number": "#F3CF8A",
-    "string": "#B8E6C9",
-    "attrName": "#CFEAF0",
-    "builtin": "#8ECDE8",
-    "operator": "#DCECEF",
-    "variable": "#F0F6F7",
-    "attrValue": "#B8E6C9",
-    "keyword": "#8CD6DD",
-    "function": "#F5E4C3",
-    "className": "#A5E4E8",
-    "regex": "#F3C39C"
+    "comment": "#B2CBD0",
+    "punctuation": "#D2E4E8",
+    "property": "#AEE8EC",
+    "deleted": "#F5A6AD",
+    "inserted": "#86E0BE",
+    "tag": "#9CDCE2",
+    "constant": "#F7E7C8",
+    "number": "#F6D594",
+    "string": "#C4EBD1",
+    "attrName": "#D8EFF4",
+    "builtin": "#99D4EE",
+    "operator": "#E4F1F4",
+    "variable": "#F4FAFB",
+    "attrValue": "#C4EBD1",
+    "keyword": "#94DCE3",
+    "function": "#F7E7C8",
+    "className": "#AEE8EC",
+    "regex": "#F6CAA4"
   },
   "wallpapers": {
     "home": {
       "src": "assets/wallpaper-almond-blossom.jpg",
       "rendering": "auto",
-      "opacity": 0.92
+      "opacity": 0.94
     },
     "chat": {
       "src": "assets/wallpaper-almond-blossom.jpg",
       "rendering": "auto",
-      "opacity": 0.68
+      "opacity": 0.44
+    },
+    "chatColumn": {
+      "src": "assets/chat-column-veil-almond.svg",
+      "rendering": "auto",
+      "opacity": 1
     }
   }
 }
